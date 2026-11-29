@@ -1,9 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#4cd964"/><stop offset="1" stop-color="#1fa2b8"/></linearGradient></defs>
-  <rect width="512" height="512" fill="url(#g)"/>
-  <g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" transform="translate(76 86) scale(15)">
-    <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>
-    <path d="M2 9v1c0 1.1.9 2 2 2h1"/>
-    <path d="M16 11h.01"/>
-  </g>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#4cd964"/>
+      <stop offset="1" stop-color="#1a9bb3"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#f5b800"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- coin dropping into the slot -->
+  <circle cx="256" cy="118" r="46" fill="url(#coin)" stroke="#d99a00" stroke-width="6"/>
+  <circle cx="256" cy="118" r="30" fill="none" stroke="#d99a00" stroke-width="5" opacity=".7"/>
+  <!-- tail -->
+  <path d="M112 282 C 80 278, 72 248, 96 238 C 114 231, 118 252, 102 256" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+  <!-- legs -->
+  <rect x="172" y="350" width="46" height="74" rx="16" fill="#fff"/>
+  <rect x="300" y="350" width="46" height="74" rx="16" fill="#fff"/>
+  <!-- ear -->
+  <path d="M150 222 L 160 160 Q 166 146 178 156 L 222 196 Z" fill="#fff"/>
+  <!-- body -->
+  <ellipse cx="256" cy="286" rx="152" ry="112" fill="#fff"/>
+  <!-- snout -->
+  <rect x="380" y="250" width="58" height="66" rx="22" fill="#fff"/>
+  <ellipse cx="400" cy="283" rx="6" ry="9" fill="#1a9bb3"/>
+  <ellipse cx="420" cy="283" rx="6" ry="9" fill="#1a9bb3"/>
+  <!-- eye -->
+  <circle cx="338" cy="250" r="12" fill="#0f5f6e"/>
+  <!-- coin slot -->
+  <rect x="216" y="186" width="80" height="16" rx="8" fill="#2aa7a0"/>
 </svg>
