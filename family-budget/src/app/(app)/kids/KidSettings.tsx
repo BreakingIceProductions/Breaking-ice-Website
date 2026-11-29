@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Trash, X } from "lucide-react";
 import { Segmented } from "@/components/Segmented";
 import { useToast } from "@/components/Toast";
-import { completeGoal, decideKidEntry, deleteChore, deleteGoal, deleteKid, kidMoney, saveChore, saveGoal, saveKid } from "@/lib/actions";
+import { completeGoal, decideKidEntry, deleteChore, deleteGoal, deleteKid, kidMoney, saveChore, saveGoal, saveKid, setKidJars } from "@/lib/actions";
 import { moneySmart } from "@/lib/format";
 import type { KidState, KidEntry } from "@/lib/kids";
 
@@ -118,6 +118,11 @@ export function GrownUps({ kid, onClose }: { kid: KidState; onClose: () => void 
   const [goal, setGoal] = useState({ name: "", emoji: GOAL_EMOJI[0], price: "" });
   const [chore, setChore] = useState({ name: "", emoji: CHORE_EMOJI[0], reward: "0.50" });
   const [gift, setGift] = useState("");
+  const [giftJar, setGiftJar] = useState<"split" | "spend" | "save" | "give">("split");
+  const dollars = (c: number) => (c / 100).toFixed(2).replace(/\.00$/, "");
+  const [jars, setJars] = useState({ spend: dollars(kid.jars.spend), save: dollars(kid.jars.save), give: dollars(kid.jars.give) });
+  const jarCents = { spend: Math.round(parseFloat(jars.spend || "0") * 100), save: Math.round(parseFloat(jars.save || "0") * 100), give: Math.round(parseFloat(jars.give || "0") * 100) };
+  const jarsChanged = jarCents.spend !== kid.jars.spend || jarCents.save !== kid.jars.save || jarCents.give !== kid.jars.give;
   const run = (fn: () => Promise<unknown>, msg?: string) => start(async () => { try { await fn(); if (msg) toast(msg); } catch (e) { toast(e instanceof Error ? e.message : "Error"); } });
 
   if (view === "edit") return <KidForm kid={kid} onDone={() => setView("main")} />;
@@ -138,19 +143,43 @@ export function GrownUps({ kid, onClose }: { kid: KidState; onClose: () => void 
       )}
 
       <section>
-        <div className="section-header"><span className="caps">Add Money</span></div>
+        <div className="section-header"><span className="caps">Jar Balances</span></div>
+        <div className="list">
+          {([["spend", "Spend", "🛍️"], ["save", "Save", "🐷"], ["give", "Give", "💝"]] as const).map(([k, label, emoji]) => (
+            <div className="field" key={k}>
+              <label htmlFor={`jar-${k}`}><span aria-hidden style={{ marginRight: 8 }}>{emoji}</span>{label}</label>
+              <span className="c-2" aria-hidden style={{ marginLeft: "auto" }}>$</span>
+              <input id={`jar-${k}`} inputMode="decimal" value={jars[k]} style={{ flex: "0 0 84px", textAlign: "left" }}
+                onChange={(e) => setJars({ ...jars, [k]: e.target.value.replace(/[^0-9.]/g, "") })} onFocus={(e) => e.target.select()} />
+            </div>
+          ))}
+        </div>
+        {jarsChanged && (
+          <button className="btn mt-8" disabled={pending} onClick={() => run(() => setKidJars(kid.id, jarCents), "Jars updated")}>
+            Save Jar Balances
+          </button>
+        )}
+        <p className="section-footer">Type what&rsquo;s in each jar right now, like savings from before the app. The split isn&rsquo;t used here.</p>
+      </section>
+
+      <section>
+        <div className="section-header"><span className="caps">Add or Take Out Money</span></div>
         <div className="card card-pad stack gap-12">
-          <div className="hstack gap-8">
-            <label className="search grow" style={{ height: 44 }}>
-              <span aria-hidden>$</span><span className="sr-only">Amount</span>
-              <input inputMode="decimal" placeholder="0.00" value={gift} onChange={(e) => setGift(e.target.value.replace(/[^0-9.]/g, ""))} />
-            </label>
-            <button className="btn small" style={{ height: 44 }} disabled={pending || !parseFloat(gift)}
-              onClick={() => run(async () => { await kidMoney(kid.id, { direction: "in", cents: Math.round(parseFloat(gift) * 100), title: "From a grown-up", emoji: "💝", byParent: true }); setGift(""); }, "Added")}>Add</button>
-            <button className="btn small secondary" style={{ height: 44 }} disabled={pending || !parseFloat(gift)}
-              onClick={() => run(async () => { await kidMoney(kid.id, { direction: "out", cents: Math.round(parseFloat(gift) * 100), title: "Spent", emoji: "🛍️", byParent: true }); setGift(""); }, "Taken out")}>Take Out</button>
+          <label className="search" style={{ height: 44 }}>
+            <span aria-hidden>$</span><span className="sr-only">Amount</span>
+            <input inputMode="decimal" placeholder="0.00" value={gift} onChange={(e) => setGift(e.target.value.replace(/[^0-9.]/g, ""))} />
+          </label>
+          <Segmented label="Which jar" value={giftJar} onChange={setGiftJar}
+            options={[{ value: "split", label: "Split" }, { value: "spend", label: "Spend" }, { value: "save", label: "Save" }, { value: "give", label: "Give" }]} />
+          <div className="grid-2">
+            <button className="btn small" style={{ height: 44, width: "100%" }} disabled={pending || !parseFloat(gift)}
+              onClick={() => run(async () => { await kidMoney(kid.id, { direction: "in", cents: Math.round(parseFloat(gift) * 100), title: "From a grown-up", emoji: "💝", byParent: true, jar: giftJar === "split" ? undefined : giftJar }); setGift(""); }, "Added")}>Add</button>
+            <button className="btn small secondary" style={{ height: 44, width: "100%" }} disabled={pending || !parseFloat(gift) || giftJar === "split"}
+              onClick={() => run(async () => { await kidMoney(kid.id, { direction: "out", cents: Math.round(parseFloat(gift) * 100), title: giftJar === "give" ? "Gave it away" : "Spent", emoji: giftJar === "give" ? "💝" : "🛍️", byParent: true, jar: giftJar === "split" ? "spend" : giftJar }); setGift(""); }, "Taken out")}>Take Out</button>
           </div>
-          <p className="t-footnote c-2" style={{ margin: 0 }}>Added money splits into the jars {kid.split_spend}/{kid.split_save}/{kid.split_give}. Taken-out money comes from Spend.</p>
+          <p className="t-footnote c-2" style={{ margin: 0 }}>
+            {giftJar === "split" ? `Split ${kid.split_spend}% Spend · ${kid.split_save}% Save · ${kid.split_give}% Give. Pick a jar to take money out.` : `Goes straight into ${giftJar[0].toUpperCase() + giftJar.slice(1)}, no split.`}
+          </p>
         </div>
       </section>
 
