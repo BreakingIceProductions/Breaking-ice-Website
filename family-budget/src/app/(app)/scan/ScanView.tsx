@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { X, Images, Zap, ZapOff, RotateCcw, FileText, Check, Camera } from "lucide-react";
+import { X, Images, Zap, ZapOff, RotateCcw, FileText, Check, Camera, Link2 } from "lucide-react";
 import { useAppData } from "@/components/AppData";
 import { CategoryPicker, TagInput } from "@/components/Editor";
 import { useToast } from "@/components/Toast";
-import { saveTransaction } from "@/lib/actions";
-import { isoDate, money } from "@/lib/format";
+import { attachReceipt, findBankMatch, saveTransaction } from "@/lib/actions";
+import { isoDate, money, relativeDay } from "@/lib/format";
 import styles from "./scan.module.css";
 
 interface ScanResponse {
@@ -245,7 +245,18 @@ function Review({ scan, onRetake, onSaved, onDone }: { scan: ScanResponse; onRet
   const [showItems, setShowItems] = useState(false);
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
+  const [bank, setBank] = useState<{ id: string; merchant: string; date: string; amount_cents: number } | null>(null);
+  const [attach, setAttach] = useState(true);
   const cents = Math.round(parseFloat(amount || "0") * 100);
+
+  // Was this purchase already brought in from a bank statement? Then attach the receipt to it.
+  useEffect(() => {
+    if (!(cents > 0)) return;
+    let cancelled = false;
+    findBankMatch({ date, merchant, amount_cents: cents, kind }).then((m) => { if (!cancelled) setBank(m); }).catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, cents]);
   const cats = categories.filter((c) => c.kind === kind);
   const cat = categories.find((c) => c.id === categoryId);
 
@@ -254,10 +265,12 @@ function Review({ scan, onRetake, onSaved, onDone }: { scan: ScanResponse; onRet
     if (!merchant.trim()) return setErr("Enter where this was from.");
     start(async () => {
       try {
-        await saveTransaction({
+        const input = {
           date, merchant: merchant.trim(), amount_cents: cents, kind, category_id: categoryId, notes, tags,
-          source: "scan", doc_type: r.document_type, receipt_id: scan.receiptId, line_items: r.line_items, due_date: r.due_date,
-        });
+          source: "scan" as const, doc_type: r.document_type, receipt_id: scan.receiptId, line_items: r.line_items, due_date: r.due_date,
+        };
+        if (bank && attach) await attachReceipt(bank.id, input);
+        else await saveTransaction(input);
         if (andDone) onDone(); else onSaved(cents);
       } catch (e) {
         setErr(e instanceof Error ? e.message : "Couldn't save.");
@@ -293,6 +306,26 @@ function Review({ scan, onRetake, onSaved, onDone }: { scan: ScanResponse; onRet
             {r.due_date && <span className="chip" style={{ height: 28, fontSize: 14, color: "var(--orange-text)" }}>Due {r.due_date}</span>}
           </div>
         </div>
+
+        {bank && (
+          <section className="card card-pad stack gap-12" aria-live="polite" style={{ boxShadow: `inset 0 0 0 1.5px var(--${attach ? "green" : "separator-opaque"})` }}>
+            <div className="hstack gap-12">
+              <span className="glyph" style={{ background: "var(--green)" }}><Link2 size={18} aria-hidden /></span>
+              <div className="grow">
+                <div className="t-headline">Already in your bank import</div>
+                <div className="t-subhead c-2">{bank.merchant} · {money(bank.amount_cents)} · {relativeDay(bank.date)}</div>
+              </div>
+            </div>
+            <div className="segmented" role="group" aria-label="What to do with this receipt">
+              <span className="thumb" aria-hidden style={{ width: "calc((100% - 4px) / 2)", left: 2, transform: `translateX(${attach ? 0 : 100}%)` }} />
+              <button type="button" aria-pressed={attach} onClick={() => setAttach(true)}>Attach Receipt to It</button>
+              <button type="button" aria-pressed={!attach} onClick={() => setAttach(false)}>Save as New</button>
+            </div>
+            {attach && bank.amount_cents !== cents && (
+              <p className="t-footnote c-2" style={{ margin: 0 }}>The bank amount ({money(bank.amount_cents)}) is kept, since it&rsquo;s what was actually charged.</p>
+            )}
+          </section>
+        )}
 
         <section>
           <div className="section-header"><span className="caps">Category</span></div>
