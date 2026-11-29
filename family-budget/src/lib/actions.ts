@@ -9,6 +9,7 @@ import { getCategories } from "./household";
 import { averageByCategory } from "./data";
 import { categorizeMerchants } from "./scan";
 import { split, KID_FIELDS, type Kid } from "./kids";
+import { reconcile, reconcileReceipt } from "./reconcile";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -307,14 +308,38 @@ const ImportRow = z.object({
   kind: z.enum(["expense", "income"]),
   category_id: z.string().nullable(),
   hash: z.string(),
+  /** Existing transaction (a scanned receipt or hand entry) this bank row is the same purchase as. */
+  link_id: z.string().nullable().optional(),
 });
+
+type Existing = { id: string; date: string; merchant: string; amount_cents: number; kind: "expense" | "income" };
+
+/** Which bank rows are purchases already in the app? Matches receipts/hand entries not yet linked to a bank row. */
+export async function findImportMatches(rows: { date: string; merchant: string; amount_cents: number; kind: "expense" | "income" }[]) {
+  const s = await authed();
+  if (!rows.length) return [];
+  const dates = rows.map((r) => r.date).sort();
+  const existing = await q<Existing>(
+    `SELECT id, date, merchant, amount_cents, kind FROM transactions
+     WHERE household_id = $1 AND source <> 'csv' AND import_hash IS NULL
+       AND date BETWEEN to_char($2::date - 6, 'YYYY-MM-DD') AND to_char($3::date + 2, 'YYYY-MM-DD')`,
+    [s.householdId, dates[0], dates[dates.length - 1]],
+  );
+  const byId = new Map(existing.map((e) => [e.id, e]));
+  return reconcile(rows, existing).map((m) => {
+    const e = byId.get(m.existingId)!;
+    return { index: m.index, existingId: e.id, merchant: e.merchant, date: e.date, amount_cents: e.amount_cents, exact: m.exact };
+  });
+}
 
 export async function importTransactions(rows: z.input<typeof ImportRow>[]) {
   const s = await authed();
   const parsed = z.array(ImportRow).max(5000).parse(rows);
+  const fresh = parsed.filter((r) => !r.link_id);
+  const links = parsed.filter((r) => r.link_id);
   let inserted = 0;
-  for (let i = 0; i < parsed.length; i += 500) {
-    const chunk = parsed.slice(i, i + 500);
+  for (let i = 0; i < fresh.length; i += 500) {
+    const chunk = fresh.slice(i, i + 500);
     const res = await q(
       `INSERT INTO transactions (id, household_id, user_id, date, merchant, amount_cents, kind, category_id, source, import_hash, tags)
        SELECT id, $1, $2, date, merchant, amount, kind, cat, 'csv', hash, '{imported}'
@@ -329,8 +354,53 @@ export async function importTransactions(rows: z.input<typeof ImportRow>[]) {
     );
     inserted += res.length;
   }
+  // Same purchase already in the app: keep the receipt's details, take the bank's final amount
+  // (tips get added after the receipt prints), and remember the bank row so re-imports skip it.
+  let linked = 0;
+  for (const r of links) {
+    const res = await q(
+      `UPDATE transactions SET import_hash = $3,
+         notes = CASE WHEN amount_cents <> $4 THEN trim(both E'\n' from notes || E'\n' || 'Bank charged ' || to_char($4 / 100.0, 'FM$999,999,990.00') || ' (receipt said ' || to_char(amount_cents / 100.0, 'FM$999,999,990.00') || ')') ELSE notes END,
+         amount_cents = $4
+       WHERE id = $1 AND household_id = $2 AND import_hash IS NULL
+         AND NOT EXISTS (SELECT 1 FROM transactions t2 WHERE t2.household_id = $2 AND t2.import_hash = $3)
+       RETURNING id`,
+      [r.link_id, s.householdId, r.hash, r.amount_cents],
+    );
+    linked += res.length;
+  }
   refresh();
-  return { inserted, skipped: parsed.length - inserted };
+  return { inserted, linked, skipped: parsed.length - inserted - linked };
+}
+
+/** After scanning a receipt: is this purchase already here from a bank import? */
+export async function findBankMatch(receipt: { date: string; merchant: string; amount_cents: number; kind: "expense" | "income" }) {
+  const s = await authed();
+  const rows = await q<Existing>(
+    `SELECT id, date, merchant, amount_cents, kind FROM transactions
+     WHERE household_id = $1 AND source = 'csv' AND receipt_id IS NULL
+       AND date BETWEEN to_char($2::date - 2, 'YYYY-MM-DD') AND to_char($2::date + 6, 'YYYY-MM-DD')`,
+    [s.householdId, receipt.date],
+  );
+  const id = reconcileReceipt(receipt, rows);
+  return rows.find((r) => r.id === id) ?? null;
+}
+
+/** Merge a scanned receipt into the bank row for the same purchase (bank amount wins). */
+export async function attachReceipt(existingId: string, input: TxnInputT) {
+  const s = await authed();
+  const t = TxnInput.parse(input);
+  const res = await q(
+    `UPDATE transactions SET merchant = $3, date = $4, category_id = coalesce($5, category_id),
+       tags = (SELECT array(SELECT DISTINCT unnest(array_remove(tags, 'imported') || $6::text[]))),
+       notes = $7, receipt_id = $8, line_items = $9::jsonb, doc_type = $10, due_date = $11, user_id = $12
+     WHERE id = $1 AND household_id = $2 RETURNING id`,
+    [existingId, s.householdId, t.merchant, t.date, t.category_id, t.tags, t.notes, t.receipt_id,
+      t.line_items ? JSON.stringify(t.line_items) : null, t.doc_type, t.due_date, s.userId],
+  );
+  if (!res.length) throw new Error("That bank charge is gone. Save as new instead.");
+  refresh();
+  return { id: existingId };
 }
 
 /** Best-guess categories for imported rows: the family's history first, then Claude for the rest. */
