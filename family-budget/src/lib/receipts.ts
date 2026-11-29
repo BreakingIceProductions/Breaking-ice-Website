@@ -28,5 +28,8 @@ export async function loadReceipt(householdId: string, id: string): Promise<{ bo
     return { body: res.stream, mime: r.mime };
   }
   if (!r.data) return null;
-  return { body: new Uint8Array(r.data), mime: r.mime };
+  // Drivers return bytea either as bytes or as Postgres hex text ("\x89504e47…"); accept both.
+  const raw = r.data as unknown;
+  const bytes = typeof raw === "string" ? Buffer.from(raw.startsWith("\\x") ? raw.slice(2) : raw, raw.startsWith("\\x") ? "hex" : "base64") : new Uint8Array(raw as Uint8Array);
+  return { body: new Uint8Array(bytes), mime: r.mime };
 }
