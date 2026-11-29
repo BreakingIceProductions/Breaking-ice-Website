@@ -289,6 +289,31 @@ export async function kidMoney(kidId: string, opts: { direction: "in" | "out"; c
   refresh();
 }
 
+/** Set each jar to an exact amount (e.g. savings from before the app). Records the difference, no split. */
+export async function setKidJars(kidId: string, target: { spend: number; save: number; give: number }) {
+  const s = await authed();
+  await ownKid(s.householdId, kidId);
+  for (const v of Object.values(target)) if (!Number.isFinite(v) || v < 0 || v > 10_000_000) throw new Error("Amounts must be $0 or more.");
+  const cur = await one<{ spend: number; save: number; give: number; n: number }>(
+    `SELECT coalesce(sum(spend_cents),0)::int AS spend, coalesce(sum(save_cents),0)::int AS save, coalesce(sum(give_cents),0)::int AS give,
+            count(*)::int AS n FROM kid_entries WHERE kid_id = $1 AND status = 'approved'`,
+    [kidId],
+  );
+  const d = {
+    spend: Math.round(target.spend) - (cur?.spend ?? 0),
+    save: Math.round(target.save) - (cur?.save ?? 0),
+    give: Math.round(target.give) - (cur?.give ?? 0),
+  };
+  if (!d.spend && !d.save && !d.give) return;
+  const first = (cur?.n ?? 0) === 0;
+  await q(
+    `INSERT INTO kid_entries (id, kid_id, kind, title, emoji, spend_cents, save_cents, give_cents, status, decided_at)
+     VALUES ($1,$2,'adjust',$3,$4,$5,$6,$7,'approved', now())`,
+    [newId(), kidId, first ? "Money I already had" : "Jars updated by a grown-up", first ? "🐷" : "✏️", d.spend, d.save, d.give],
+  );
+  refresh();
+}
+
 export async function decideKidEntry(entryId: string, approve: boolean) {
   const s = await authed();
   await q(
