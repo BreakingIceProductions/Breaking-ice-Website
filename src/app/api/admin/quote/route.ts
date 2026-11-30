@@ -79,11 +79,11 @@ export async function POST(req: Request) {
     } else if (!doc?.file) {
       return json({ ok: false, error: 'no-file', message: 'Add the quote PDF.' }, 400)
     }
-    await portalClient.createIfNotExists({ _id: quoteId(p._id), _type: 'projectQuote', projectId: p._id, clientId: p.client._id, version: 0 })
-    const patch = portalClient.patch(quoteId(p._id)).set({ ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)), clientId: p.client._id })
-    // "30%" keeps the deposit as a share of whichever package is chosen.
+    // "30%" keeps the deposit as a share of whichever package is chosen. Read before the patch is built, or it's never saved.
     const pct = /^\s*(\d{1,2}(?:\.\d+)?)\s*%\s*$/.exec(text(form.get('deposit'), 10))
     if (pct) set.depositPercent = Number(pct[1])
+    await portalClient.createIfNotExists({ _id: quoteId(p._id), _type: 'projectQuote', projectId: p._id, clientId: p.client._id, version: 0 })
+    const patch = portalClient.patch(quoteId(p._id)).set({ ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)), clientId: p.client._id })
     const unset = (['summary', 'note', 'validUntil', 'depositPercent'] as const).filter((k) => set[k] === undefined)
     // A new PDF hasn't been opened yet.
     await (set.file ? patch.unset([...unset, 'viewedAt', 'viewedBy', 'cover']) : patch.unset(unset)).commit()
