@@ -30,6 +30,8 @@ export default async function Clients({ searchParams }: Props) {
   const clients = all
     .filter((c) => !prospects.has(c._id) || asked(c._id))
     .map((c) => ({ ...c, projects: c.projects.filter((p) => !isSalesStage(p.pipelineStage) || asked(c._id, p)) }))
+    // A to Z, like a Finder column (listClients itself orders by latest activity, for other pages).
+    .sort((a, b) => a.organizationName.localeCompare(b.organizationName, 'en', { sensitivity: 'base', numeric: true }))
   const projects: LibProject[] = clients.flatMap((c) =>
     c.projects.map((p) => ({
       _id: p._id,
