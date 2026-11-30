@@ -38,7 +38,6 @@ export const gnwtMvh2026: QuoteStoryConfig = {
         { name: 'Standard · $11,000', detail: 'Adds the points-of-interest video. It takes viewers to each place of note along the route, with a title for each one.', image: { src: img('bridge-over-creek'), alt: 'A bridge crossing a creek between snowy banks, seen from above through the helicopter window' } },
         { name: 'Premium · $13,000', detail: 'Adds aerial photographs: still photographs of the places of note, selected, edited and coloured.', image: { src: img('snowy-cliff-over-water'), alt: 'A snow-covered hillside with a rocky cliff at the top, rising above dark water' } },
       ],
-      footnote: 'Everything is colour-matched to the 2025 Norman Wells to Wrigley videos, so the two halves of the route read as one record.',
     },
     {
       kind: 'gallery',
