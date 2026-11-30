@@ -62,18 +62,6 @@ export const gnwtMvh2026: QuoteStoryConfig = {
       side: 'left',
     },
     {
-      kind: 'text-image',
-      eyebrow: 'Optional add-on · any package',
-      title: 'Raw footage buyout',
-      paragraphs: [
-        'All raw 360 footage on a hard drive, shipped.',
-        'It’s 50% of the package price when added at booking, and 75% if added later.',
-        'GNWT receives full, unrestricted rights to the final videos and photographs either way. The raw 360 footage stays with Breaking Ice Productions unless the buyout is selected.',
-      ],
-      image: { src: img('lake-snowy-shoreline'), alt: 'A calm lake reflecting clouds, its shoreline edged with snowy spruce' },
-      side: 'right',
-    },
-    {
       kind: 'billing',
       eyebrow: 'How it works from here',
       title: 'Booking, reviews and delivery',
