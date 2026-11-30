@@ -34,7 +34,7 @@ export default async function QuotePage({ params, searchParams }: Props) {
   const q = quotes.find((x) => x.slug === slug)
   if (!q) notFound()
   const demo = Boolean(session.demo)
-  const me = clients.flatMap((c) => c.contacts).find((c) => c.email.toLowerCase() === session.email)
+  const me = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   const client = clients.find((c) => c.organizationName === q.org) ?? clients[0]
   const producer = producerFor({ client }, await getPortalSettings())
   const expired = quoteExpired(q, today())

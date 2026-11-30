@@ -29,7 +29,7 @@ export default async function PortalProject({ params, searchParams }: Props) {
     // Only the client's own documents: people's releases never show in a portal.
     listRequests({ projectId: p._id, clientIds: clients.map((c) => c._id) }).then((l) => l.filter((r) => r.audience === 'client')).catch(() => []),
   ])
-  const me = clients.flatMap((c) => c.contacts).find((c) => c.email.toLowerCase() === session.email)
+  const me = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   const billing = billingStatus(p.billing)
   const dates = (p.keyDates ?? []).filter((k) => k.label).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   // Invoice details stay on the server; the browser only gets the status above.

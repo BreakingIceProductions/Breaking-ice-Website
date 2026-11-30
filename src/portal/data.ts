@@ -113,7 +113,7 @@ export async function getAccess(session: Session) {
       // A project opens in the portal once it's booked; before that, a shared quote has its own page.
       hidden: PRE_PORTAL_STAGES,
     })) ?? []
-  const contact = clients.flatMap((c) => c.contacts).find((c) => c.email.toLowerCase() === session.email)
+  const contact = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   // In a preview, the greeting uses the client's first contact, as they'd see it.
   const shown = session.preview ? clients[0].contacts?.[0] : contact
   return { clients, projects: projects.map(decorate), quotes: await quotes, payments: await payments, name: shown?.name?.split(' ')[0] }

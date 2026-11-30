@@ -40,7 +40,7 @@ export function sameOrigin(req: Request) {
 export const whoIs = (a: NonNullable<Awaited<ReturnType<typeof projectAccess>>>) =>
   a.session.preview
     ? `${a.session.email.split('@')[0].replace(/^./, (c) => c.toUpperCase())} (viewing as client)`
-    : a.clients.flatMap((c) => c.contacts).find((c) => c.email.toLowerCase() === a.session.email)?.name || a.session.email
+    : a.clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === a.session.email)?.name || a.session.email
 
 /** A download counts once: not again for each resumed chunk the browser asks for. */
 export const firstChunk = (req: Request) => {
