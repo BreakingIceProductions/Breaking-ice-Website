@@ -88,7 +88,7 @@ export const gnwtMvh2026: QuoteStoryConfig = {
     {
       kind: 'close',
       title: 'A note before you read on',
-      note: 'These are working references for people planning a road, so we keep them clear, accurate and easy to find your way around. With this flight, the two halves of the route read as one record. Thank you. We look forward to working together.',
+      note: 'These are working references for people planning a road, so we keep them clear, accurate and easy to find your way around. This flight covers every bit of the route from Norman Wells to Inuvik. Thank you. We look forward to working together.',
       from: 'Josh',
       cta: 'Read the full quote',
       image: { src: img('river-bend-clouds'), alt: 'A wide river bending through forest under heavy cloud', focus: '50% 60%' },
