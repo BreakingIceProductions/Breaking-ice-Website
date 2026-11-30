@@ -13,7 +13,7 @@ export const prosperNwt2026: QuoteStoryConfig = {
       title: 'Workshop Recording',
       subtitle: 'Clean Books, Better Cash Flow, recorded on December 4 so business owners across the NWT can watch it when they’re ready.',
       image: { src: img('hero-norman-wells-autumn'), alt: 'Norman Wells from the air in autumn, with yellow trees and the Mackenzie River beyond', focus: '50% 60%' },
-      opener: 'Prosper NWT is bringing its Clean Books, Better Cash Flow workshop to Norman Wells. Not everyone who needs it can be in the room. This quote is for recording the full day at Melnyk Hall, so the rest of the territory can get what the room got.',
+      opener: 'Before you read on: to make this happen, I need to move some things around with a current client, and that conversation will tell me whether December 4 is possible. I wanted to send the quote first to see if you’re interested. If you are, please don’t sign or pay a deposit yet. Just tell me which package you’d like, and I’ll confirm either way.',
       from: 'Josh Ferguson',
     },
     {
@@ -45,7 +45,8 @@ export const prosperNwt2026: QuoteStoryConfig = {
       eyebrow: 'How it works from here',
       title: 'Booking, reviews and delivery',
       points: [
-        { title: 'To book', detail: 'Choose a package and sign below. A 30% deposit is required to proceed. To hold December 4, we need the signed quote and deposit by Wednesday, December 2.' },
+        { title: 'First, a check on our side', detail: 'To make December 4 work, I need to move some things around with a current client. Tell me which package you’d like, and please don’t sign or pay a deposit yet. Once I’ve had that conversation, I’ll confirm whether it’s possible.' },
+        { title: 'To book', detail: 'Once I confirm, you sign here and pay the 30% deposit to hold the date.' },
         { title: 'Media buyout', detail: 'Normally 75% of the project cost if added later. Added at booking, it’s 50% of the package price. Tick it at checkout if you want it.' },
         { title: 'Turnaround', detail: 'First cuts within 15 business days of the workshop. The holiday break may add a week.' },
         { title: 'Reviews', detail: 'Two rounds of revisions on each edit. Consolidated feedback within 5 business days per round.' },
