@@ -394,7 +394,7 @@ export async function recordDownload(galleryId: string, who: Who, ev: Omit<Downl
 
 export async function listVisits(galleryId: string): Promise<Visit[]> {
   if (useMemory()) return [...mem().visits.values()].filter((v) => v.gallery === galleryId).sort((a, b) => b.lastAt.localeCompare(a.lastAt))
-  return ((await q<Visit[]>(`*[_type == "galleryVisit" && gallery == $id] | order(lastAt desc){viewerName, viewerEmail, kind, firstAt, lastAt, views, "downloads": downloads[-100...]}`, { id: galleryId })) ?? []).map((v) => ({ ...v, downloads: [...(v.downloads ?? [])].reverse() }))
+  return ((await q<Visit[]>(`*[_type == "galleryVisit" && gallery == $id] | order(lastAt desc){viewerName, viewerEmail, kind, firstAt, lastAt, views, "downloads": downloads[-100..-1]}`, { id: galleryId })) ?? []).map((v) => ({ ...v, downloads: [...(v.downloads ?? [])].reverse() }))
 }
 
 /** Sample mode for the back office: shown in /admin so Josh knows nothing is saved. */

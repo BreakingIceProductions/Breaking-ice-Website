@@ -17,7 +17,8 @@ import { formatBytes, MAX_PHOTO_BYTES, PHOTO_TYPES, THUMB_EDGE, WEB_EDGE, type G
  */
 
 const SIGN_BATCH = 50
-const REGISTER_BATCH = 10
+// Small, so photos show up in the gallery soon after they land: big originals take a while each.
+const REGISTER_BATCH = 3
 const PARALLEL = 3
 const QUALITY = 0.82
 const EXT_TYPE: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
@@ -186,6 +187,19 @@ export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: strin
     const set = target
     const prog: Progress = { total: photos.length, done: 0, failed: failures.length, bytesTotal: photos.reduce((n, f) => n + f.size, 0), bytesDone: 0 }
     const show = () => setP({ ...prog })
+    // Bytes sent so far: finished photos plus how far each in-flight original has got, so the bar moves while a
+    // big original is still on its way to Google Drive (it used to sit at 0 until a whole photo had finished).
+    let finished = 0
+    const live = new Map<number, number>()
+    let shownAt = 0
+    const bump = (force = false) => {
+      prog.bytesDone = finished + [...live.values()].reduce((a, b) => a + b, 0)
+      const t = Date.now()
+      if (force || t - shownAt > 250) {
+        shownAt = t
+        show()
+      }
+    }
     const fail = (name: string, why: string) => {
       prog.failed++
       failures.push({ name, why })
@@ -254,6 +268,7 @@ export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: strin
               const at = next++
               const file = chunk[at]
               const s = items[at]
+              const slot = i + at
               if (!s?.ok) {
                 fail(file.name, s?.error === 'size' ? 'too large' : 'not a supported photo')
                 continue
@@ -261,16 +276,24 @@ export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: strin
               try {
                 const c = await copies(file)
                 const [driveId] = await Promise.all([
-                  s.drive ? toDrive(s.drive, file, ctl.signal, () => {}) : put(s.urls.orig, file, typeOf(file), ctl.signal).then(() => undefined),
+                  s.drive
+                    ? toDrive(s.drive, file, ctl.signal, (n) => {
+                        live.set(slot, Math.min(n, file.size))
+                        bump()
+                      })
+                    : put(s.urls.orig, file, typeOf(file), ctl.signal).then(() => undefined),
                   put(s.urls.web, c.web, 'image/jpeg', ctl.signal),
                   put(s.urls.thumb, c.thumb, 'image/jpeg', ctl.signal),
                 ])
-                prog.bytesDone += file.size
-                show()
+                live.delete(slot)
+                finished += file.size
+                bump(true)
                 names.set(s.key, file.name)
                 pending.push({ key: s.key, ext: s.ext, name: file.name, set, w: c.w, h: c.h, size: file.size, webSize: c.web.size, order: i + at, ...(driveId ? { driveId } : {}) })
                 flush()
               } catch (e) {
+                live.delete(slot)
+                bump(true)
                 if (ctl.signal.aborted) return
                 const why = e instanceof Error && (e.message.startsWith('storage') || /Drive|connection/.test(e.message)) ? e.message : e instanceof Error && /decode|InvalidState|no-/i.test(`${e.name} ${e.message}`) ? 'couldn’t read the image' : e instanceof Error ? e.message : 'failed'
                 fail(file.name, why)
@@ -306,7 +329,8 @@ export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: strin
     void start(files)
   }
 
-  const pct = p && p.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 0
+  // By bytes while it runs (counts only move when whole photos land), by photos once it's done.
+  const pct = !p || !p.total ? 0 : running && p.bytesTotal ? Math.min(99, Math.round((p.bytesDone / p.bytesTotal) * 100)) : Math.round(((p.done + p.failed) / p.total) * 100)
 
   if (ro) return null
   if (!open && !running)
