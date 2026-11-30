@@ -362,6 +362,7 @@ function PanelBody({ person, people, allTags, canEdit, busy, note, setNote, send
             {person.source === 'lead' && person.leadHref && <Link className="text-link" href={person.leadHref}>Open the lead</Link>}
           </p>
           {!reachable && <p className="pp-explain">Tags, phone and notes are kept by email. Add their email first.</p>}
+          {person.source === 'client' && person.email && canEdit && <OneTimeLink email={person.email} />}
         </>
       )}
 
@@ -515,6 +516,50 @@ function ManageTags({ tags, count, busy, note, send, onDone }: { tags: string[];
         {!tags.length && <li className="muted small">No tags left.</li>}
       </ul>
       <p className={`small pp-msg${note?.bad ? ' pp-bad' : ' muted'}`} role="status">{note?.text}</p>
+    </div>
+  )
+}
+
+/**
+ * For when the sign-in email doesn't reach a client contact: a link Josh copies and sends
+ * himself. It signs them in once, then stops working.
+ */
+function OneTimeLink({ email }: { email: string }) {
+  const [state, setState] = useState<{ url?: string; hours?: number; error?: string; busy?: boolean; copied?: boolean }>({})
+  const make = async () => {
+    setState({ busy: true })
+    const r = await fetch('/api/admin/sign-in-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null)
+    const d = r ? await r.json().catch(() => ({})) : {}
+    setState(r?.ok && d.url ? { url: d.url, hours: d.hours } : { error: d.message || 'Couldn’t make a link. Try again.' })
+  }
+  const copy = async () => {
+    if (!state.url) return
+    try {
+      await navigator.clipboard.writeText(state.url)
+      setState((s) => ({ ...s, copied: true }))
+    } catch {
+      setState((s) => ({ ...s, copied: false }))
+    }
+  }
+  return (
+    <div className="stack gap-8px">
+      <span className="eyebrow">Portal sign-in</span>
+      {!state.url && (
+        <>
+          <p className="pp-explain">If the sign-in email isn’t reaching them, make a one-time link and send it yourself. It signs them in once, then stops working.</p>
+          <div><button type="button" className="btn btn-secondary btn-sm" disabled={state.busy} onClick={make}>{state.busy ? 'Making link…' : 'Make one-time sign-in link'}</button></div>
+        </>
+      )}
+      {state.url && (
+        <>
+          <input className="input" readOnly value={state.url} aria-label="One-time sign-in link" onFocus={(e) => e.currentTarget.select()} />
+          <div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={copy}>{state.copied ? 'Copied' : 'Copy link'}</button>
+          </div>
+          <p className="pp-explain">Good for {state.hours} hours or one sign-in, whichever comes first. Only send it to {email}: anyone who opens it gets in as them.</p>
+        </>
+      )}
+      {state.error && <p className="pp-explain" role="alert">{state.error}</p>}
     </div>
   )
 }

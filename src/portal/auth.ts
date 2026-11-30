@@ -28,8 +28,8 @@ const secure = process.env.NODE_ENV === 'production'
 export const normEmail = (e: string) => e.trim().toLowerCase()
 
 /** Sign-in link. Emails about a new version carry a longer-lived one (7 days) so one tap opens the project. */
-export async function signLinkToken(email: string, next = '/portal', minutes = LINK_MINUTES) {
-  return new SignJWT({ e: email, n: next, p: 'link' })
+export async function signLinkToken(email: string, next = '/portal', minutes = LINK_MINUTES, once?: string) {
+  return new SignJWT({ e: email, n: next, p: 'link', ...(once && { o: once }) })
     .setProtectedHeader({ alg: 'HS256' })
     .setExpirationTime(`${minutes}m`)
     .sign(key())
@@ -39,7 +39,12 @@ export async function readLinkToken(token: string) {
   try {
     const { payload } = await jwtVerify(token, key())
     if (payload.p !== 'link' || typeof payload.e !== 'string') return null
-    return { email: payload.e, next: typeof payload.n === 'string' && payload.n.startsWith('/portal') ? payload.n : '/portal' }
+    return {
+      email: payload.e,
+      next: typeof payload.n === 'string' && payload.n.startsWith('/portal') ? payload.n : '/portal',
+      /** Set on a one-time link made in the back office; the link stops working once used. */
+      once: typeof payload.o === 'string' ? payload.o : undefined,
+    }
   } catch {
     return null
   }
