@@ -143,6 +143,8 @@ export type OfficeQuote = {
   includes?: string[]
   options?: import('@/portal/types').QuoteOption[]
   depositPercent?: number
+  travel?: number
+  buyout?: import('@/portal/types').QuoteBuyout
   validUntil?: string
   updatedAt?: string
   sharedAt?: string

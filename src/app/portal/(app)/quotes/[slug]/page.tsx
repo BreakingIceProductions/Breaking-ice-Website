@@ -206,7 +206,9 @@ export default async function QuotePage({ params, searchParams }: Props) {
             includes={q.includes}
             version={q.version}
             noGst={q.noGst}
-            signed={q.signature ? { option: q.signature.option, total: q.signature.total, deposit: q.signature.deposit } : undefined}
+            travel={retainer ? undefined : q.travel}
+            buyoutOffered={!retainer && Boolean(q.buyout)}
+            signed={q.signature ? { option: q.signature.option, total: q.signature.total, deposit: q.signature.deposit, buyout: q.signature.extras?.buyout } : undefined}
           />}
 
           {q.signature ? (
@@ -225,7 +227,7 @@ export default async function QuotePage({ params, searchParams }: Props) {
             </section>
           ) : expired ? null : (
             <section className="p-card">
-              <QuoteSign slug={q.slug} version={q.version} org={q.org} options={q.options} depositPercent={q.depositPercent} deposit={q.deposit} defaultName={me?.name ?? ''} defaultTitle={me?.role ?? ''} demo={demo} preview={Boolean(session.preview)} noGst={q.noGst} coverUrl={coverImg} depositNext={!retainer && Boolean(client?.portalPayments && (q.depositPercent || q.deposit))} retainer={retainer} />
+              <QuoteSign slug={q.slug} version={q.version} org={q.org} options={q.options} depositPercent={q.depositPercent} deposit={q.deposit} defaultName={me?.name ?? ''} defaultTitle={me?.role ?? ''} demo={demo} preview={Boolean(session.preview)} noGst={q.noGst} coverUrl={coverImg} depositNext={!retainer && Boolean(client?.portalPayments && (q.depositPercent || q.deposit))} retainer={retainer} travel={retainer ? undefined : q.travel} buyout={retainer ? undefined : q.buyout} />
             </section>
           )}
 

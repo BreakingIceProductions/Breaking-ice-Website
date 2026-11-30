@@ -113,6 +113,8 @@ export function QuoteCard({ projectId, quote: q, total, deposit, recipients, pre
           ) : (
             <div><dt>Total, before tax</dt><dd>{cad(q.signature?.total ?? total)}</dd></div>
           )}
+          {q.travel ? <div><dt>Travel</dt><dd>{cad(q.signature?.extras?.travel ?? q.travel)}</dd></div> : null}
+          {q.buyout ? <div><dt>Media buyout</dt><dd>{q.signature ? (q.signature.extras?.buyout ? `Yes, ${cad(q.signature.extras.buyoutAmount)}` : 'No') : `Optional, ${q.buyout.percent}% of the package`}</dd></div> : null}
           <div><dt>Deposit</dt><dd>{q.signature ? cad(q.signature.deposit) : q.depositPercent ? `${q.depositPercent}% of the package` : cad(deposit)}</dd></div>
           {q.validUntil && <div><dt>Valid until</dt><dd>{day(q.validUntil)}</dd></div>}
         </dl>

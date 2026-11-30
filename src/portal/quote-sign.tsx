@@ -5,10 +5,10 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Mark } from '@/components/brand'
-import { quoteDeposit } from './library'
+import { buyoutName, buyoutPrice, quoteDeposit } from './library'
 import { RetainerBilling } from './retainer-billing-view'
 import { monthName, optionMonthly, retainerChoice } from './retainer-quote'
-import type { QuoteOption, QuoteRetainer, RetainerChoice } from './types'
+import type { QuoteBuyout, QuoteOption, QuoteRetainer, RetainerChoice } from './types'
 
 const script = Dancing_Script({ subsets: ['latin'], weight: '500', display: 'swap' })
 
@@ -34,6 +34,10 @@ type Props = {
   depositNext?: boolean
   /** A retainer: monthly prices, add-ons, no deposit. */
   retainer?: QuoteRetainer
+  /** A project quote's travel surcharge, always added to the package. */
+  travel?: number
+  /** A project quote's optional media buyout, a share of the package price. */
+  buyout?: QuoteBuyout
 }
 
 const cad = (n?: number) => (n ? `$${n.toLocaleString('en-CA', { maximumFractionDigits: 2 })}` : '')
@@ -63,15 +67,22 @@ type GlanceProps = {
   includes?: string[]
   version: number
   noGst?: boolean
+  /** Travel, added to whichever package is chosen. */
+  travel?: number
+  /** Whether the quote offers a media buyout (priced in the Sign panel). */
+  buyoutOffered?: boolean
   /** Once signed, the numbers are the signed ones and nothing switches. */
-  signed?: { option?: string; total?: number; deposit?: number }
+  signed?: { option?: string; total?: number; deposit?: number; buyout?: boolean }
 }
 
 /** Price, deposit due and balance: they follow the package chosen. */
-export function QuoteGlance({ options, total, depositPercent, deposit, summary, includes, version, noGst, signed }: GlanceProps) {
+export function QuoteGlance({ options, total, depositPercent, deposit, summary, includes, version, noGst, travel, buyoutOffered, signed }: GlanceProps) {
   const [option, setOption] = useChoice(options?.length === 1 ? options[0]._key : '')
   const chosen = signed ? undefined : options?.find((o) => o._key === option)
-  const price = signed ? signed.total : options?.length ? chosen?.total : total
+  // Travel comes on top of the package; the price shown is the total before any buyout.
+  const trip = signed ? 0 : travel ?? 0
+  const base = options?.length ? chosen?.total : total
+  const price = signed ? signed.total : base ? base + trip : undefined
   const due = signed ? signed.deposit : price ? quoteDeposit(price, { depositPercent, deposit }) : undefined
   const from = !signed && options?.length && !chosen ? Math.min(...options.map((o) => o.total)) : undefined
 
@@ -91,14 +102,20 @@ export function QuoteGlance({ options, total, depositPercent, deposit, summary, 
           ))}
         </div>
       )}
-      {signed?.option && <p className="small" style={{ margin: 0 }}>Package: <strong>{signed.option}</strong></p>}
+      {signed?.option && <p className="small" style={{ margin: 0 }}>Package: <strong>{signed.option}</strong>{signed.buyout ? ', with the media buyout' : ''}</p>}
       <div aria-live="polite" className="stack" style={{ gap: 'var(--space-2)' }}>
         {price ? (
           <p className="q-total">
             <span className="q-amount">{cad(price)}</span>
             {(!noGst || chosen) && <span className="muted small">{noGst ? chosen!.name : `+ GST${chosen ? ` · ${chosen.name}` : ''}`}</span>}
           </p>
-        ) : from ? (
+        ) : null}
+        {price && !signed && (trip > 0 || buyoutOffered) ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            {trip > 0 ? `Includes ${cad(trip)} travel.` : ''}{trip > 0 && buyoutOffered ? ' ' : ''}{buyoutOffered ? 'The media buyout is extra, if you add it.' : ''}
+          </p>
+        ) : null}
+        {!price && from ? (
           <p className="q-total">
             <span className="muted small">From</span>
             <span className="q-amount">{cad(from)}</span>
@@ -239,8 +256,74 @@ function RetainerPicker({ options, retainer, option, setOption, buyout, setBuyou
   )
 }
 
+/** Packages for a project quote, with travel on top, the optional media buyout and the totals as they change. */
+function PackagePicker({ options, option, setOption, travel, buyout, withBuyout, setWithBuyout, depositPercent, deposit, noGst }: {
+  options: QuoteOption[]; option: string; setOption: (k: string) => void; travel?: number
+  buyout?: QuoteBuyout; withBuyout: boolean; setWithBuyout: (b: boolean) => void
+  depositPercent?: number; deposit?: number; noGst?: boolean
+}) {
+  const chosen = options.find((o) => o._key === option)
+  const tax = plusGst(noGst)
+  const trip = travel && travel > 0 ? travel : 0
+  const extras = trip > 0 || Boolean(buyout)
+  const buyoutAmount = chosen && buyout ? buyoutPrice(chosen.total, buyout) : undefined
+  const total = chosen ? chosen.total + trip + (withBuyout && buyoutAmount ? buyoutAmount : 0) : undefined
+  const due = total ? quoteDeposit(total, { depositPercent, deposit }) : undefined
+  return (
+    <>
+      <fieldset className="q-sig">
+        <legend className="small">Choose a package</legend>
+        <div className="q-options">
+          {options.map((o) => (
+            <label key={o._key} className={`q-option${option === o._key ? ' on' : ''}`}>
+              <input type="radio" name="option" value={o._key} checked={option === o._key} onChange={() => setOption(o._key)} required />
+              <span className="stack" style={{ gap: 0 }}>
+                <strong>{o.name}</strong>
+                <span className="small">{cad(o.total)}{tax}</span>
+                {o.note && <span className="muted small">{o.note}</span>}
+                {!extras && quoteDeposit(o.total, { depositPercent, deposit }) ? <span className="muted small">Deposit {cad(quoteDeposit(o.total, { depositPercent, deposit }))}</span> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {trip > 0 && (
+        <p className="small" style={{ margin: 0 }}>Travel surcharge <strong>+{cad(trip)}</strong>{tax}, added to any package.</p>
+      )}
+      {buyout && (
+        <fieldset className="q-sig q-addons">
+          <legend className="small">{buyout.laterPercent ? `Add-on, ${buyout.percent}% when booked now or ${buyout.laterPercent}% if added later` : 'Add-on'}</legend>
+          <label className={`q-addon${withBuyout ? ' on' : ''}`}>
+            <input type="checkbox" checked={withBuyout} onChange={(e) => setWithBuyout(e.target.checked)} />
+            <span className="stack" style={{ gap: 2 }}>
+              <strong>{buyoutName(buyout)}</strong>
+              <span className="small">{buyoutAmount ? `+${cad(buyoutAmount)}${tax}` : `${buyout.percent}% of the package you choose`}</span>
+              {buyout.note && <span className="muted small">{buyout.note}</span>}
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {extras && (
+        <div className="q-rsum" aria-live="polite">
+          {chosen && total ? (
+            <dl className="q-money">
+              <div><dt>Package ({chosen.name})</dt><dd>{cad(chosen.total)}{tax}</dd></div>
+              {trip > 0 && <div><dt>Travel</dt><dd>{cad(trip)}{tax}</dd></div>}
+              {buyout && withBuyout && buyoutAmount ? <div><dt>Media buyout</dt><dd>{cad(buyoutAmount)}{tax}</dd></div> : null}
+              <div><dt>Total</dt><dd>{cad(total)}{tax}</dd></div>
+              {due ? <div><dt>Deposit{depositPercent ? ` (${depositPercent}%)` : ''}</dt><dd>{cad(due)}{tax}</dd></div> : null}
+            </dl>
+          ) : (
+            <p className="muted small" style={{ margin: 0 }}>Choose a package to see your total.</p>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 /** Type or draw a signature, agree, sign. */
-export function QuoteSign({ slug, version, org, options, depositPercent, deposit, defaultName, defaultTitle, demo, preview, noGst, coverUrl, depositNext, retainer }: Props) {
+export function QuoteSign({ slug, version, org, options, depositPercent, deposit, defaultName, defaultTitle, demo, preview, noGst, coverUrl, depositNext, retainer, travel, buyout: buyoutOffer }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const [sending, setSending] = useState(false)
@@ -268,7 +351,7 @@ export function QuoteSign({ slug, version, org, options, depositPercent, deposit
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         project: slug, version, option: option || undefined, name: name.trim(), title: title.trim(), method, typed: name.trim(), agree,
-        ...(retainer ? { buyout, archive, archiveSpread } : {}),
+        ...(retainer ? { buyout, archive, archiveSpread } : buyoutOffer ? { buyout } : {}),
         image: method === 'drawn' ? pad.current?.toDataURL('image/png') : undefined,
       }),
     }).catch(() => null)
@@ -317,22 +400,7 @@ export function QuoteSign({ slug, version, org, options, depositPercent, deposit
         <RetainerPicker options={options} retainer={retainer} option={option} setOption={setOption} buyout={buyout} setBuyout={setBuyout} archive={archive} setArchive={setArchive} archiveSpread={archiveSpread} setArchiveSpread={setArchiveSpread} noGst={noGst} />
       )}
       {!retainer && options && options.length > 0 && (
-        <fieldset className="q-sig">
-          <legend className="small">Choose a package</legend>
-          <div className="q-options">
-            {options.map((o) => (
-              <label key={o._key} className={`q-option${option === o._key ? ' on' : ''}`}>
-                <input type="radio" name="option" value={o._key} checked={option === o._key} onChange={() => setOption(o._key)} required />
-                <span className="stack" style={{ gap: 0 }}>
-                  <strong>{o.name}</strong>
-                  <span className="small">{cad(o.total)}{plusGst(noGst)}</span>
-                  {o.note && <span className="muted small">{o.note}</span>}
-                  {quoteDeposit(o.total, { depositPercent, deposit }) ? <span className="muted small">Deposit {cad(quoteDeposit(o.total, { depositPercent, deposit }))}</span> : null}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <PackagePicker options={options} option={option} setOption={setOption} travel={travel} buyout={buyoutOffer} withBuyout={buyout} setWithBuyout={setBuyout} depositPercent={depositPercent} deposit={deposit} noGst={noGst} />
       )}
       <div className="q-sign-row">
         <div className="field">

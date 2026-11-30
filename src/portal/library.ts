@@ -6,7 +6,7 @@
 
 import type { Dot, FinderNode } from './finder'
 import { fileKind } from './file-icon'
-import type { Deliverable, DriveFile } from './types'
+import type { Deliverable, DriveFile, QuoteBuyout } from './types'
 
 export type Category = 'video' | 'document'
 export const CATEGORY_LABEL: Record<Category, string> = { video: 'Videos', document: 'Documents' }
@@ -103,6 +103,10 @@ export function nextVersion(all: Deliverable[] = [], category: Category, title: 
 /** A quote's deposit for a total: a share of it, or the fixed amount. */
 export const quoteDeposit = (total: number | undefined, q: { depositPercent?: number; deposit?: number }) =>
   q.depositPercent && total ? Math.round(total * q.depositPercent) / 100 : q.deposit
+
+/** The media buyout on a project quote: a share of the package price (travel not included), to the dollar. */
+export const buyoutPrice = (packagePrice: number, b: Pick<QuoteBuyout, 'percent'>) => Math.round((packagePrice * b.percent) / 100)
+export const buyoutName = (b: QuoteBuyout) => b.name || `Media buyout (${b.percent}%)`
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' })
 

@@ -30,8 +30,8 @@ const FIELDS = `_id, _updatedAt, title, "slug": slug.current, startDate, status,
   "portalState": *[_id == "portal-state-" + ^._id][0]{ deliverables, "activity": activity[0...20] },
   "reviewOpen": *[_type == "reviewComment" && project._ref == ^._id && !defined(parent) && done != true && author.kind != "admin"]{"k": deliverableKey, "v": version},
   "office": *[_id == "bo-state-" + ^._id][0],
-  "quote": *[_id == "quote-" + ^._id][0]{version, fileName, summary, note, includes, options, depositPercent, validUntil, updatedAt, sharedAt, lastSentAt, viewedAt, viewedBy,
-    "signature": signature{name, title, email, at, method, option, total, deposit, certificateId}}`
+  "quote": *[_id == "quote-" + ^._id][0]{version, fileName, summary, note, includes, options, depositPercent, travel, buyout, validUntil, updatedAt, sharedAt, lastSentAt, viewedAt, viewedBy,
+    "signature": signature{name, title, email, at, method, option, total, deposit, certificateId, extras}}`
 
 type Raw = Omit<OfficeProject, 'office' | 'activity' | 'milestones' | 'schedule' | 'deliverables' | 'pipelineStage' | 'quote'> & {
   quote?: OfficeProject['quote'] | null

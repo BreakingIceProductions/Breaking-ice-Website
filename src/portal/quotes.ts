@@ -7,7 +7,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import { projectId as sanityProject } from '@/sanity/env'
 import { portalEnv } from './config'
 import { PORTAL_DATASET, portalClient } from './data'
-import type { PortalQuote, QuoteOption, QuoteRetainer, QuoteSignature } from './types'
+import type { PortalQuote, QuoteBuyout, QuoteOption, QuoteRetainer, QuoteSignature } from './types'
 
 /**
  * Quotes and signing. Each project has at most one quote record, "quote-<project id>",
@@ -38,6 +38,8 @@ export type QuoteDoc = {
   options?: QuoteOption[]
   depositPercent?: number
   retainer?: QuoteRetainer
+  travel?: number
+  buyout?: QuoteBuyout
   story?: string
   validUntil?: string
   updatedAt?: string
@@ -81,8 +83,8 @@ export async function getQuote(projectId: string) {
   return portalClient.getDocument<QuoteDoc>(quoteId(projectId))
 }
 
-const CLIENT_QUOTE_FIELDS = `projectId, version, fileName, "coverUrl": cover.asset->url, summary, note, includes, options, depositPercent, validUntil, sharedAt, retainer, story,
-  "signature": signature{name, title, org, at, method, option, total, deposit, certificateId, retainer},
+const CLIENT_QUOTE_FIELDS = `projectId, version, fileName, "coverUrl": cover.asset->url, summary, note, includes, options, depositPercent, validUntil, sharedAt, retainer, story, travel, buyout,
+  "signature": signature{name, title, org, at, method, option, total, deposit, certificateId, retainer, extras},
   "p": *[_type == "clientProject" && _id == ^.projectId][0]{title, "slug": slug.current, pipelineStage, quoteAmount, depositAmount, "org": client->organizationName, "noGst": client->noGst}`
 
 type RawClientQuote = Omit<PortalQuote, 'slug' | 'title' | 'org' | 'pipelineStage' | 'total' | 'deposit'> & {
@@ -112,6 +114,8 @@ export async function quotesForClients(clientIds: string[], unsent = false): Pro
       options: r.options ?? undefined,
       depositPercent: r.depositPercent ?? undefined,
       retainer: r.retainer ?? undefined,
+      travel: r.travel ?? undefined,
+      buyout: r.buyout ?? undefined,
       story: r.story ?? undefined,
       noGst: Boolean(p!.noGst),
     }))
@@ -186,6 +190,8 @@ type CertInput = {
   deposit?: number
   /** For a retainer: the option's monthly price, add-ons and invoices, one line each. */
   retainerLines?: string[]
+  /** For a project quote with travel or a media buyout: the package price and each extra, one "Label: value" line each. */
+  extraLines?: string[]
   docHash: string
   signer: { name: string; title?: string; email: string }
   method: 'typed' | 'drawn'
@@ -252,7 +258,7 @@ export async function buildSignedPdf(c: CertInput) {
   row('Project', c.projectTitle)
   row('Client', c.org)
   if (c.option) row(c.retainerLines ? 'Option chosen' : 'Package chosen', c.option, bold)
-  for (const l of c.retainerLines ?? []) {
+  for (const l of c.retainerLines ?? c.extraLines ?? []) {
     const [k, ...v] = l.split(': ')
     row(k, v.join(': '))
   }

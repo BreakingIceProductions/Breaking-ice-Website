@@ -7,7 +7,7 @@ import { portalEnv } from '@/portal/config'
 import { addActivity, getAccess, getPortalSettings, portalClient, producerFor } from '@/portal/data'
 import { notifyJosh, sendEmail, signedEmail } from '@/portal/email'
 import { ipOf, json, limited, sameOrigin } from '@/portal/http'
-import { quoteDeposit, today } from '@/portal/library'
+import { buyoutName, buyoutPrice, quoteDeposit, today } from '@/portal/library'
 import { createPayment } from '@/portal/payments'
 import { cad0, retainerChoice, retainerLines } from '@/portal/retainer-quote'
 import { assetBytes, buildSignedPdf, fmtMoment, getQuote, newCertificateId, quoteExpired, sha256, uploadAsset } from '@/portal/quotes'
@@ -19,7 +19,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
 /**
- * { project: slug, version, option? (package key), name, title, method: 'typed' | 'drawn', typed?, image?: PNG data URL, agree: true }
+ * { project: slug, version, option? (package key), buyout?: boolean, name, title, method: 'typed' | 'drawn', typed?, image?: PNG data URL, agree: true }
+ * On a retainer, buyout / archive / archiveSpread are its add-ons; on a project quote, buyout is the media buyout.
  * Signs the shared quote: certificate page, signed copy stored, then (after the reply)
  * the project is booked and both sides get the signed PDF by email.
  */
@@ -49,8 +50,20 @@ export async function POST(req: Request) {
   if (q.options?.length && !option) return json({ ok: false, error: 'invalid' }, 400)
   // A retainer: the add-ons chosen set the monthly price; the year is the total and there's no deposit.
   const retainer = q.retainer && option ? retainerChoice(q.retainer, option, { buyout: body.buyout === true, archive: body.archive === true, archiveSpread: body.archiveSpread === true }) : undefined
-  const total = retainer ? retainer.year : option?.total ?? q.total
+  // A project quote: travel always comes on top of the package; the media buyout is a share of the package alone.
+  const base = option?.total ?? q.total
+  const travel = !q.retainer && q.travel && q.travel > 0 ? q.travel : undefined
+  const buyoutAmount = !q.retainer && q.buyout && body.buyout === true && base ? buyoutPrice(base, q.buyout) : undefined
+  const extras = !q.retainer && (travel || q.buyout) ? { travel, buyout: Boolean(buyoutAmount), buyoutAmount } : undefined
+  const total = retainer ? retainer.year : base !== undefined ? base + (travel ?? 0) + (buyoutAmount ?? 0) : undefined
   const deposit = retainer ? undefined : quoteDeposit(total, q)
+  const extraLines = extras
+    ? [
+        ...(base ? [`Package price: ${cad0(base)}`] : []),
+        ...(travel ? [`Travel surcharge: ${cad0(travel)}`] : []),
+        ...(q.buyout ? [`${buyoutName(q.buyout)}: ${buyoutAmount ? `yes, ${cad0(buyoutAmount)}` : 'no'}`] : []),
+      ]
+    : undefined
   let image: Uint8Array | undefined
   if (method === 'drawn') {
     const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image ?? ''))
@@ -75,7 +88,7 @@ export async function POST(req: Request) {
   try {
     signed = await buildSignedPdf({
       original, fileName, projectTitle: q.title, org: q.org, version: doc.version, option: option?.name, total, deposit, docHash: doc.fileHash,
-      retainerLines: retainer ? retainerLines(retainer, q.retainer) : undefined,
+      retainerLines: retainer ? retainerLines(retainer, q.retainer) : undefined, extraLines,
       signer, method, typed, image, at, ip: ipOf(req), userAgent: req.headers.get('user-agent') ?? 'unknown', sharedAt: doc.sharedAt, viewedAt: doc.viewedAt, certificateId,
     })
   } catch (e) {
@@ -96,7 +109,7 @@ export async function POST(req: Request) {
         signature: {
           ...signer, org: q.org, at, method, typed: method === 'typed' ? typed : undefined, image: imageRef, ip: ipOf(req),
           userAgent: (req.headers.get('user-agent') ?? 'unknown').slice(0, 300), version: doc.version, docHash: doc.fileHash,
-          option: option?.name, total, deposit, certificateId, signedFile, signedHash: sha256(signed), retainer,
+          option: option?.name, total, deposit, certificateId, signedFile, signedHash: sha256(signed), retainer, extras,
         },
       })
       .commit()
@@ -155,7 +168,9 @@ export async function POST(req: Request) {
     } catch (e) {
       console.error('[portal] signed email to client failed', e)
     }
-    const line = `${name}${title ? ` (${title})` : ''} signed the quote for ${q.title} · ${q.org}${option ? `, choosing ${option.name}` : ''}.${
+    const line = `${name}${title ? ` (${title})` : ''} signed the quote for ${q.title} · ${q.org}${option ? `, choosing ${option.name}` : ''}${
+      extras && q.buyout ? (buyoutAmount ? `, with the media buyout (${cad0(buyoutAmount)})` : ', without the media buyout') : ''}.${
+      extras && total ? ` Total: ${cad0(total)}${travel ? `, including ${cad0(travel)} travel` : ''}.` : ''}${
       retainer ? ` Retainer: ${retainerLines(retainer, q.retainer).join(' · ')} · Year: ${cad0(retainer.year)}. Set up the Zoho recurring profile.` : ''}`
     const admin = `${SITE_URL}/admin/projects/${q.projectId}?tab=documents`
     await notifyJosh(`✍️ ${esc(line)} ${admin}`)

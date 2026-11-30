@@ -247,10 +247,20 @@ export type PortalQuote = {
   story?: string
   /** The client is GST-exempt, so prices show without "+ GST". */
   noGst?: boolean
+  /** A fixed travel surcharge, added to whichever package is chosen. Not on retainers. */
+  travel?: number
+  /** An optional add-on at checkout, priced as a share of the chosen package (travel not included). Not on retainers. */
+  buyout?: QuoteBuyout
 }
 
+/** The media buyout on a project quote: percent of the package price now; laterPercent if added after booking. */
+export type QuoteBuyout = { percent: number; laterPercent?: number; name?: string; note?: string }
+
+/** What was added to the package when a project quote was signed. Amounts before tax. */
+export type QuoteExtras = { travel?: number; buyout?: boolean; buyoutAmount?: number }
+
 /** What the client can see of a signature. The full record (IP, device, fingerprints) stays on the server. */
-export type QuoteSignature = { name: string; title?: string; org?: string; at: string; method: 'typed' | 'drawn'; option?: string; total?: number; deposit?: number; certificateId: string; retainer?: RetainerChoice }
+export type QuoteSignature = { name: string; title?: string; org?: string; at: string; method: 'typed' | 'drawn'; option?: string; total?: number; deposit?: number; certificateId: string; retainer?: RetainerChoice; extras?: QuoteExtras }
 
 /** On a retainer quote, total is the year (monthly × months); monthly and buyoutMonthly are per month. */
 export type QuoteOption = { _key: string; name: string; total: number; note?: string; monthly?: number; buyoutMonthly?: number }
