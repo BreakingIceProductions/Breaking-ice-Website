@@ -36,7 +36,7 @@ export const gnwtMvh2026: QuoteStoryConfig = {
       kinds: [
         { name: 'Base · $9,000', detail: 'Full-route videos, northbound and southbound. The project team can scrub through to see any section of the corridor.', image: { src: img('winding-road-snowy-ridge'), alt: 'A road curving through snowy forest toward a lake and a cloud-topped ridge' } },
         { name: 'Standard · $11,000', detail: 'Adds the points-of-interest video. It takes viewers to each place of note along the route, with a title for each one.', image: { src: img('bridge-over-creek'), alt: 'A bridge crossing a creek between snowy banks, seen from above through the helicopter window' } },
-        { name: 'Premium · $13,000', detail: 'Adds aerial photographs: still photographs of the places of note, selected, edited and coloured.', image: { src: img('snowy-cliff-over-water'), alt: 'A snow-covered hillside with a rocky cliff at the top, rising above dark water' } },
+        { name: 'Premium · $13,000', detail: 'Adds aerial photographs: 150 edited stills of the places of note, selected, edited and coloured.', image: { src: img('snowy-cliff-over-water'), alt: 'A snow-covered hillside with a rocky cliff at the top, rising above dark water' } },
       ],
     },
     {
@@ -55,7 +55,7 @@ export const gnwtMvh2026: QuoteStoryConfig = {
       title: 'Norman Wells to Inuvik, and back',
       paragraphs: [
         'We install the 360 camera on the helicopter in Norman Wells and run a ground test. Then we record the northbound flight along the proposed route, and the southbound return. Batteries and media are swapped at fuel stops so the route is covered without gaps.',
-        'The helicopter, pilot and fuel are arranged and paid for by GNWT, as on the 2025 flight. A flat travel fee of $2,500 applies to every package. It covers one flight from Norman Wells to Edmonton, the fee to move an existing flight, and housing.',
+        'The helicopter, pilot and fuel are arranged and paid for by GNWT, as on the 2025 flight. The flight needs to be with Canadian Helicopters, the only operator with a mount for our 360 camera. A flat travel fee of $2,500 applies to every package. It covers one flight from Norman Wells to Edmonton, the fee to move an existing flight, and housing.',
         'Long helicopter flights in the North depend on weather and visibility. If the flight is delayed or cut short, we work with the operator and the project team to reschedule the uncovered section.',
       ],
       image: { src: img('helicopter-on-meadow'), alt: 'A red and white helicopter parked in a brown meadow with patches of snow', focus: '50% 55%' },
