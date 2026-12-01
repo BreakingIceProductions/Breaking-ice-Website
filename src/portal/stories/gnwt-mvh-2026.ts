@@ -68,7 +68,7 @@ export const gnwtMvh2026: QuoteStoryConfig = {
       points: [
         { title: 'To book', detail: 'A 30% deposit for the chosen package is required to proceed.' },
         { title: 'Reviews', detail: 'Two rounds of revisions on each video. Consolidated feedback within 5 business days per round.' },
-        { title: 'Delivery', detail: 'Through the Breaking Ice client portal, where your team can watch cuts, leave notes and download files. Your 2025 Norman Wells to Wrigley videos and photography are there too, so both halves of the route sit in one place.' },
+        { title: 'Delivery', detail: 'Through the Breaking Ice client portal, where your team can watch cuts, leave notes and download files. The photography from your 2025 Norman Wells to Wrigley flight is there too, so both halves of the route will sit in one place.' },
         { title: 'Files', detail: '1080p H.264 MP4, with a 4K master on request. Captions and subtitles on request.' },
         { title: 'Travel and payment', detail: 'Travel is included in every package; any other travel the job needs is itemized, approved in advance and billed at cost. Payment other than credit card is preferred; credit card processing adds 3%.' },
       ],
