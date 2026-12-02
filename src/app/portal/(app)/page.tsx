@@ -72,7 +72,7 @@ export default async function Home({ searchParams }: Props) {
   const archive = sorted.filter(isDone)
   const multi = clients.length > 1
   // "Your work": active projects first, then delivered. Invoice details and guest share links stay on the server, as on the project page.
-  const forBrowser = [...active, ...archive].map((p) => ({ ...p, billing: undefined, deliverables: p.deliverables?.map(({ share: _share, commentsPending: _p, ...d }) => d) }))
+  const forBrowser = [...active, ...archive].map((p) => ({ ...p, billing: undefined, deliverables: p.deliverables?.map(({ share: _share, rooms: _rooms, commentsPending: _p, ...d }) => d) }))
   const me = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   // Quotes come first: before we book, they're the whole relationship.
   const { toSign, due, waiting } = await notificationsFor()

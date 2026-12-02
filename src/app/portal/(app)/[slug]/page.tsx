@@ -34,7 +34,7 @@ export default async function PortalProject({ params, searchParams }: Props) {
   const dates = (p.keyDates ?? []).filter((k) => k.label).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   // Invoice details stay on the server; the browser only gets the status above.
   // So do guest share links (the back office hands those out).
-  const forBrowser = { ...p, billing: undefined, deliverables: p.deliverables?.map(({ share: _share, commentsPending: _p, ...d }) => d) }
+  const forBrowser = { ...p, billing: undefined, deliverables: p.deliverables?.map(({ share: _share, rooms: _rooms, commentsPending: _p, ...d }) => d) }
 
   return (
     <div className="wrap p-project">
