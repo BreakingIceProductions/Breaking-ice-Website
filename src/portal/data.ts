@@ -42,7 +42,7 @@ const PROJECT_FIELDS = `_id, _updatedAt, title, "slug": slug.current, startDate,
 export const STATE_FIELDS = [
   'readyVersion', 'readyAt', 'notifiedVersion', 'notifiedAt', 'remindedVersion', 'viewedVersion', 'versionedAt',
   'vimeoThumb', 'vimeoEmbed', 'vimeoLength', 'vimeoVersions', 'vimeoReview', 'vimeoAccess',
-  'share', 'commentsNotifiedAt', 'commentsPending',
+  'share', 'rooms', 'commentsNotifiedAt', 'commentsPending',
 ] as const
 type StateFields = Pick<Deliverable, (typeof STATE_FIELDS)[number]>
 type ProjectStateFields = Pick<ClientProject, 'deliveredSeenAt' | 'deliveredNotifiedAt'>

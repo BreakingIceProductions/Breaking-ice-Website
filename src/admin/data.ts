@@ -28,7 +28,7 @@ const FIELDS = `_id, _updatedAt, title, "slug": slug.current, startDate, status,
   pipelineStage, archived, hiddenFromClient, declinedAt, projectType, region, quoteAmount, depositAmount, quoteUrl, milestones, schedule, crew, retainer,
   "client": client->{_id, organizationName, contacts[]{_key, name, email, role, getsEmails}, billingEmail, driveFolderId, portalPayments, noGst},
   "portalState": *[_id == "portal-state-" + ^._id][0]{ deliverables, "activity": activity[0...20] },
-  "reviewOpen": *[_type == "reviewComment" && project._ref == ^._id && !defined(parent) && done != true && author.kind != "admin"]{"k": deliverableKey, "v": version},
+  "reviewOpen": *[_type == "reviewComment" && project._ref == ^._id && !defined(parent) && !defined(room) && done != true && author.kind != "admin"]{"k": deliverableKey, "v": version},
   "office": *[_id == "bo-state-" + ^._id][0],
   "quote": *[_id == "quote-" + ^._id][0]{version, fileName, summary, note, includes, options, depositPercent, travel, buyout, validUntil, updatedAt, sharedAt, lastSentAt, viewedAt, viewedBy,
     "signature": signature{name, title, email, at, method, option, total, deposit, certificateId, extras}}`

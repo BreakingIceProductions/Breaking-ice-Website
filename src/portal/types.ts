@@ -106,6 +106,8 @@ export type Deliverable = {
   height?: number
   /** Guest link to the review room. Kept in the state record so publishing an old draft can't bring back a switched-off link. */
   share?: { token: string; on: boolean; createdAt: string }
+  /** Extra guest rooms: the same video behind its own link, with its own comments (for another stakeholder). */
+  rooms?: { _key: string; token: string; on: boolean; label?: string; createdAt: string }[]
   /** When the owner was last told about new comments on this version, and whether more came in since. */
   commentsNotifiedAt?: string
   commentsPending?: boolean

@@ -54,6 +54,8 @@ export type ReviewTarget = {
   org: string
   d: Deliverable
   all: Deliverable[]
+  /** An extra guest room's key: its comments are kept apart from the main room's. */
+  room?: string
   /** Nothing is read from or written to the database. */
   sample: boolean
 }
@@ -62,6 +64,9 @@ const hash = (s: string) => createHash('sha256').update(`review|${s}`).digest('h
 const cleanName = (s: unknown) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60)
 const firstName = (email: string) => email.split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toUpperCase())
 const isSampleProject = (id: string) => id.startsWith('sample-') || !portalReady()
+/** Which room's comments: an extra guest room's own, or the main room's (no room set). */
+const inRoom = (t: { room?: string }) => (t.room ? ' && room == $room' : ' && !defined(room)')
+const roomParam = (t: { room?: string }) => (t.room ? { room: t.room } : {})
 
 /** A share token is random and long; anything else is refused before any lookup. */
 export const tokenShape = (t: unknown): t is string => typeof t === 'string' && /^[A-Za-z0-9_-]{20,80}$/.test(t)
@@ -78,13 +83,14 @@ export async function findShare(token: string): Promise<ReviewTarget | null> {
   }
   if (!portalReady()) return null
   const hit = await portalClient
-    .fetch<{ project?: string } | null>(`*[_type == "portalState" && count(deliverables[share.token == $t && share.on == true]) > 0][0]{project}`, { t: token }, { cache: 'no-store' })
+    .fetch<{ project?: string } | null>(`*[_type == "portalState" && count(deliverables[(share.token == $t && share.on == true) || count(rooms[token == $t && on == true]) > 0]) > 0][0]{project}`, { t: token }, { cache: 'no-store' })
     .catch(() => null)
   if (!hit?.project) return null
   const p = await getProjectById(hit.project)
-  const d = p?.deliverables?.find((x) => x.share?.token === token && x.share.on)
+  const d = p?.deliverables?.find((x) => (x.share?.token === token && x.share.on) || x.rooms?.some((r) => r.token === token && r.on))
   if (!p || !d) return null
-  return { projectId: p._id, slug: p.slug, projectTitle: p.title, org: p.client.organizationName, d, all: p.deliverables ?? [], sample: false }
+  const room = d.share?.token === token ? undefined : d.rooms?.find((r) => r.token === token)?._key
+  return { projectId: p._id, slug: p.slug, projectTitle: p.title, org: p.client.organizationName, d, all: p.deliverables ?? [], room, sample: false }
 }
 
 export type ReviewParams = { via?: unknown; project?: unknown; key?: unknown; token?: unknown; guestName?: unknown; guestId?: unknown }
@@ -203,8 +209,8 @@ export async function listComments(t: ReviewTarget, v: Viewer): Promise<ReviewCo
     ? sampleComments(t)
     : ((await portalClient
         .fetch<Stored[]>(
-          `*[_type == "reviewComment" && project._ref == $p && deliverableKey == $k && version == $v] | order(t asc, createdAt asc){${FIELDS}}`,
-          { p: t.projectId, k: t.d._key, v: t.d.version || 1 },
+          `*[_type == "reviewComment" && project._ref == $p && deliverableKey == $k && version == $v${inRoom(t)}] | order(t asc, createdAt asc){${FIELDS}}`,
+          { p: t.projectId, k: t.d._key, v: t.d.version || 1, ...roomParam(t) },
           { cache: 'no-store' },
         )
         .catch((e) => {
@@ -266,8 +272,8 @@ export async function postComment(target: ReviewTarget, v: Viewer, input: PostIn
   if (typeof input.parent === 'string' && input.parent) {
     parent = input.parent.slice(0, 80)
     if (!target.sample) {
-      const top = await portalClient.fetch<Stored | null>(`*[_type == "reviewComment" && _id == $id && project._ref == $p && deliverableKey == $k && version == $v][0]{${FIELDS}}`, {
-        id: parent, p: target.projectId, k: target.d._key, v: target.d.version || 1,
+      const top = await portalClient.fetch<Stored | null>(`*[_type == "reviewComment" && _id == $id && project._ref == $p && deliverableKey == $k && version == $v${inRoom(target)}][0]{${FIELDS}}`, {
+        id: parent, p: target.projectId, k: target.d._key, v: target.d.version || 1, ...roomParam(target),
       })
       if (!top || top.parent) return { ok: false, status: 400, error: 'parent' }
       t = top.t
@@ -278,7 +284,7 @@ export async function postComment(target: ReviewTarget, v: Viewer, input: PostIn
   const drawing = parent ? undefined : cleanDrawing(input.drawing)
   const email = v.kind === 'guest' && typeof input.email === 'string' && /^[^\s@<>]{1,64}@[^\s@<>]{1,190}$/.test(input.email.trim()) ? input.email.trim().toLowerCase() : v.email
 
-  const doc: Stored & { _type: 'reviewComment'; project: { _type: 'reference'; _ref: string; _weak: true } } = {
+  const doc: Stored & { room?: string; _type: 'reviewComment'; project: { _type: 'reference'; _ref: string; _weak: true } } = {
     _id: target.sample ? `sample-${randomUUID()}` : `rc-${randomUUID()}`,
     _type: 'reviewComment',
     project: { _type: 'reference', _ref: target.projectId, _weak: true },
@@ -289,6 +295,7 @@ export async function postComment(target: ReviewTarget, v: Viewer, input: PostIn
     text,
     author: { kind: v.kind, name: v.name, ...(email ? { email } : {}), ...(v.guestKey ? { key: v.guestKey } : {}) },
     ...(parent ? { parent } : {}),
+    ...(target.room ? { room: target.room } : {}),
     ...(drawing ? { drawing } : {}),
     createdAt: new Date().toISOString(),
   }
@@ -299,7 +306,7 @@ export async function postComment(target: ReviewTarget, v: Viewer, input: PostIn
 }
 
 async function loadOne(target: ReviewTarget, id: string) {
-  return portalClient.fetch<Stored | null>(`*[_type == "reviewComment" && _id == $id && project._ref == $p && deliverableKey == $k][0]{${FIELDS}}`, { id, p: target.projectId, k: target.d._key })
+  return portalClient.fetch<Stored | null>(`*[_type == "reviewComment" && _id == $id && project._ref == $p && deliverableKey == $k${inRoom(target)}][0]{${FIELDS}}`, { id, p: target.projectId, k: target.d._key, ...roomParam(target) })
 }
 
 export async function editComment(target: ReviewTarget, v: Viewer, id: string, change: { text?: unknown; done?: unknown }): Promise<Result<true>> {
@@ -349,7 +356,7 @@ export const adminRoomPath = (projectId: string, key: string) => `/admin/review/
 
 async function sendCommentNotice(target: { projectId: string; projectTitle: string; d: Deliverable }, since?: string) {
   const count = await portalClient.fetch<number>(
-    `count(*[_type == "reviewComment" && project._ref == $p && deliverableKey == $k && version == $v && author.kind != "admin" && createdAt > $since])`,
+    `count(*[_type == "reviewComment" && project._ref == $p && deliverableKey == $k && version == $v && !defined(room) && author.kind != "admin" && createdAt > $since])`,
     { p: target.projectId, k: target.d._key, v: target.d.version || 1, since: since ?? '1970-01-01T00:00:00Z' },
   )
   if (!count) return
@@ -371,6 +378,7 @@ async function sendCommentNotice(target: { projectId: string; projectTitle: stri
  * inside the gap are marked pending; the scheduler sends them once the gap is over.
  */
 async function afterOutsideComment(target: ReviewTarget, v: Viewer) {
+  if (target.room) return roomNotice(target, v)
   if (!limited(`rca:${target.projectId}:${target.d._key}:${v.who}`, 1, NOTIFY_GAP))
     await addActivity(target.projectId, `${v.name}${v.kind === 'guest' ? ' (guest)' : ''} commented on ${target.d.title} (${versionLabel(target.d)})`, 'comment')
   const now = Date.now()
@@ -386,6 +394,27 @@ async function afterOutsideComment(target: ReviewTarget, v: Viewer) {
     if (!(await claimDeliverable(target.projectId, fresh._rev, target.d._key, { commentsNotifiedAt: stamp, commentsPending: false }))) return
   } else await updateDeliverableState(target.projectId, target.d._key, { commentsNotifiedAt: stamp, commentsPending: false })
   await sendCommentNotice(target, last)
+}
+
+/**
+ * A comment in an extra guest room. That room is private to its guest, so it stays off the
+ * client's activity feed, and the owner hears about it (at most every 10 minutes per room)
+ * with the guest link, since the back office room only shows the main room's comments.
+ */
+async function roomNotice(target: ReviewTarget, v: Viewer) {
+  if (limited(`rcr:${target.room}`, 1, NOTIFY_GAP)) return
+  const r = target.d.rooms?.find((x) => x._key === target.room)
+  if (!r) return
+  const where = `${target.d.title} (${versionLabel(target.d)})${r.label ? `, ${r.label}'s room` : ', guest room'}`
+  const link = `${SITE_URL}/review/${r.token}`
+  const line = `${v.name} commented on ${where} · ${target.projectTitle}.`
+  await notifyJosh(`💬 ${esc(line)} ${link}`)
+  await sendEmail({
+    to: [portalEnv.replyTo],
+    subject: `New comment: ${where} · ${target.projectTitle}`,
+    text: `${line}\n\n${link}`,
+    html: `<p>${esc(line)}</p><p><a href="${link}">Open that room</a></p>`,
+  }).catch((e) => console.error('[review] room comment email failed', e))
 }
 
 /** From the scheduler: comments that came in during the 10-minute gap. */
