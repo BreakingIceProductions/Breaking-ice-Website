@@ -522,15 +522,15 @@ function ManageTags({ tags, count, busy, note, send, onDone }: { tags: string[];
 
 /**
  * For when the sign-in email doesn't reach a client contact: a link Josh copies and sends
- * himself. It signs them in once, then stops working.
+ * himself. It signs them in once, then stops working; a 7-day link works all week.
  */
 function OneTimeLink({ email }: { email: string }) {
-  const [state, setState] = useState<{ url?: string; hours?: number; error?: string; busy?: boolean; copied?: boolean }>({})
-  const make = async () => {
+  const [state, setState] = useState<{ url?: string; hours?: number; week?: boolean; error?: string; busy?: boolean; copied?: boolean }>({})
+  const make = async (week: boolean) => {
     setState({ busy: true })
-    const r = await fetch('/api/admin/sign-in-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null)
+    const r = await fetch('/api/admin/sign-in-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, week }) }).catch(() => null)
     const d = r ? await r.json().catch(() => ({})) : {}
-    setState(r?.ok && d.url ? { url: d.url, hours: d.hours } : { error: d.message || 'Couldn’t make a link. Try again.' })
+    setState(r?.ok && d.url ? { url: d.url, hours: d.hours, week: d.week } : { error: d.message || 'Couldn’t make a link. Try again.' })
   }
   const copy = async () => {
     if (!state.url) return
@@ -546,17 +546,20 @@ function OneTimeLink({ email }: { email: string }) {
       <span className="eyebrow">Portal sign-in</span>
       {!state.url && (
         <>
-          <p className="pp-explain">If the sign-in email isn’t reaching them, make a one-time link and send it yourself. It signs them in once, then stops working.</p>
-          <div><button type="button" className="btn btn-secondary btn-sm" disabled={state.busy} onClick={make}>{state.busy ? 'Making link…' : 'Make one-time sign-in link'}</button></div>
+          <p className="pp-explain">If the sign-in email isn’t reaching them, make a link and send it yourself. A one-time link signs them in once. A 7-day link works as often as they like for a week.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={state.busy} onClick={() => make(false)}>{state.busy ? 'Making link…' : 'Make one-time sign-in link'}</button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={state.busy} onClick={() => make(true)}>Make 7-day link</button>
+          </div>
         </>
       )}
       {state.url && (
         <>
-          <input className="input" readOnly value={state.url} aria-label="One-time sign-in link" onFocus={(e) => e.currentTarget.select()} />
+          <input className="input" readOnly value={state.url} aria-label={state.week ? '7-day sign-in link' : 'One-time sign-in link'} onFocus={(e) => e.currentTarget.select()} />
           <div>
             <button type="button" className="btn btn-primary btn-sm" onClick={copy}>{state.copied ? 'Copied' : 'Copy link'}</button>
           </div>
-          <p className="pp-explain">Good for {state.hours} hours or one sign-in, whichever comes first. Only send it to {email}: anyone who opens it gets in as them.</p>
+          <p className="pp-explain">{state.week ? 'Good for 7 days, as many times as they like.' : `Good for ${state.hours} hours or one sign-in, whichever comes first.`} Only send it to {email}: anyone who opens it gets in as them.</p>
         </>
       )}
       {state.error && <p className="pp-explain" role="alert">{state.error}</p>}

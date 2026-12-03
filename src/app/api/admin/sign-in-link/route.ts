@@ -10,10 +10,13 @@ export const runtime = 'nodejs'
 
 /** How long a one-time link stays good if nobody opens it. */
 const HOURS = 72
+/** A week link works as often as they like until it runs out, like the link in a quote email. */
+const WEEK_HOURS = 7 * 24
 
 /**
  * A sign-in link for one client contact, for when the sign-in email doesn't reach them
- * (a company filter, usually). Josh copies it and sends it himself. It works once, then stops.
+ * (a company filter, usually). Josh copies it and sends it himself. It works once, then stops,
+ * unless he asks for a week link ({ week: true }).
  */
 export async function POST(req: Request) {
   const admin = await adminFromRequest(req)
@@ -24,6 +27,11 @@ export async function POST(req: Request) {
   if (admin.sample) return json({ ok: true, sample: true, url: `${SITE_URL}/portal/auth?token=sample`, hours: HOURS })
   if (!portalReady()) return json({ ok: false, error: 'not-configured', message: 'The portal isn’t set up yet.' }, 503)
   if (!(await findClientsByEmail(email)).length) return json({ ok: false, error: 'not-contact', message: 'That email isn’t a contact on any client, so the link wouldn’t let them in.' }, 400)
+
+  if (body.week === true) {
+    const token = await signLinkToken(email, '/portal', WEEK_HOURS * 60)
+    return json({ ok: true, url: `${SITE_URL}/portal/auth?token=${encodeURIComponent(token)}`, hours: WEEK_HOURS, week: true })
+  }
 
   const id = randomBytes(12).toString('base64url')
   const now = Date.now()
