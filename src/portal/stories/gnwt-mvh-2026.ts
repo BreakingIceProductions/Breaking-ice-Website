@@ -32,7 +32,7 @@ export const gnwtMvh2026: QuoteStoryConfig = {
       kind: 'kinds',
       eyebrow: 'Investment',
       title: 'One package · $9,850',
-      body: 'The route in both directions, north to the border and back, with travel included. Price before tax.',
+      body: 'The route in both directions, north to the border and back, with travel included. No GST.',
       kinds: [
         { name: 'Full-route videos', detail: 'Northbound and southbound. The project team can scrub through to see any section of the corridor.', image: { src: img('winding-road-snowy-ridge'), alt: 'A road curving through snowy forest toward a lake and a cloud-topped ridge' } },
         { name: 'Points-of-interest video', detail: 'Takes viewers to each place of note along the route, with a title for each one.', image: { src: img('bridge-over-creek'), alt: 'A bridge crossing a creek between snowy banks, seen from above through the helicopter window' } },
