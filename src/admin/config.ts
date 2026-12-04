@@ -28,7 +28,7 @@ export const adminEnv = {
   zohoOrgId: process.env.ZOHO_ORG_ID || '',
   /** Optional income account for invoice lines; empty uses Zoho's "Sales". */
   zohoAccountId: process.env.ZOHO_ACCOUNT_ID || '',
-  /** Optional tax (e.g. GST 5%) added to invoice lines; empty adds no tax. */
+  /** Optional tax added to invoice lines; empty finds the 5% GST in Zoho Books. */
   zohoTaxId: process.env.ZOHO_TAX_ID || '',
   /** Invoice due date, in days after the invoice date. */
   zohoDueDays: Number(process.env.ZOHO_DUE_DAYS || 30),

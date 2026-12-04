@@ -150,15 +150,47 @@ export async function ensureZohoContact(c: OfficeClient) {
 
 export type ZohoInvoice = { invoice_id: string; invoice_number?: string; status: string; balance?: number; total?: number }
 
+/** Zoho allows 50 characters. A long title is shortened, never the ending that tells a deposit from a balance. */
+export function invoiceReference(reference: string) {
+  if (reference.length <= 50) return reference
+  const at = reference.lastIndexOf(' · ')
+  const tail = at > 0 ? reference.slice(at) : ''
+  return `${reference.slice(0, 50 - tail.length).trimEnd()}${tail}`
+}
+
+/** Zoho Books won't take a line without a tax: 5% GST, or its 0% one ("Zero Rate") for clients who don't pay GST. */
+async function taxIdFor(noTax?: boolean) {
+  if (!noTax && adminEnv.zohoTaxId) return adminEnv.zohoTaxId
+  const { taxes } = await call<{ taxes: { tax_id: string; tax_percentage: number; tax_type?: string; is_inactive?: boolean }[] }>('/settings/taxes', {}, { per_page: '200' })
+  const pct = noTax ? 0 : 5
+  const tax = taxes.find((t) => Number(t.tax_percentage) === pct && !t.is_inactive && t.tax_type !== 'tax_group')
+  if (!tax) throw new Error(`No ${pct}% tax in Zoho Books`)
+  return tax.tax_id
+}
+
+type FullContact = Contact & { tax_id?: string; contact_persons?: { contact_person_id: string; first_name?: string; last_name?: string; email?: string; phone?: string; mobile?: string; is_primary_contact?: boolean }[] }
+
+/** Zoho Books refuses an invoice for a customer with no tax of their own, whatever its lines say. One already set is left alone. */
+async function ensureContactTax(contactId: string, taxId: string) {
+  const path = `/contacts/${encodeURIComponent(contactId)}`
+  const { contact } = await call<{ contact: FullContact }>(path)
+  if (contact.tax_id) return
+  // The people go back with it: Zoho drops anyone left out of an update.
+  const contact_persons = (contact.contact_persons ?? []).map(({ contact_person_id, first_name, last_name, email, phone, mobile, is_primary_contact }) => ({ contact_person_id, first_name, last_name, email, phone, mobile, is_primary_contact }))
+  await call(path, { method: 'PUT', body: JSON.stringify({ contact_name: contact.contact_name, is_taxable: true, tax_id: taxId, contact_persons }) })
+}
+
 /**
  * Always a draft: nothing reaches the client until you send it from Zoho Books.
  * Zoho has no idempotency key, so the reference (unique per project and kind) is
  * checked first and a double click returns the same draft.
  */
 export async function createDraftInvoice(customerId: string, line: { name: string; description: string; amount: number; reference: string; noTax?: boolean }) {
-  const reference = line.reference.slice(0, 50)
+  const reference = invoiceReference(line.reference)
   const existing = (await call<{ invoices: ZohoInvoice[] }>('/invoices', {}, { customer_id: customerId, reference_number: reference })).invoices?.find((i) => i.status !== 'void')
   if (existing) return existing
+  const taxId = await taxIdFor(line.noTax)
+  await ensureContactTax(customerId, taxId)
   const r = await call<{ invoice: ZohoInvoice }>('/invoices', {
     method: 'POST',
     body: JSON.stringify({
@@ -166,7 +198,7 @@ export async function createDraftInvoice(customerId: string, line: { name: strin
       date: today(),
       due_date: addDays(today(), adminEnv.zohoDueDays),
       reference_number: reference,
-      // Amounts are before tax; Zoho adds GST when a tax is set (ZOHO_TAX_ID).
+      // Amounts are before tax; Zoho adds GST from the line's tax.
       is_inclusive_tax: false,
       line_items: [
         {
@@ -175,7 +207,7 @@ export async function createDraftInvoice(customerId: string, line: { name: strin
           quantity: 1,
           rate: Math.round(line.amount * 100) / 100,
           ...(adminEnv.zohoAccountId ? { account_id: adminEnv.zohoAccountId } : {}),
-          ...(adminEnv.zohoTaxId && !line.noTax ? { tax_id: adminEnv.zohoTaxId } : {}),
+          tax_id: taxId,
         },
       ],
     }),
@@ -203,6 +235,7 @@ type FullInvoice = ZohoInvoice & { customer_id: string; line_items: LineItem[] }
  */
 export async function recordCardPayment(invoiceId: string, p: { fee: number; feeLabel: string; amount: number; reference: string; date: string }) {
   const inv = (await call<{ invoice: FullInvoice }>(`/invoices/${encodeURIComponent(invoiceId)}`)).invoice
+  const taxId = inv.line_items.find((l) => l.tax_id)?.tax_id
   if (p.fee > 0 && !inv.line_items.some((l) => l.name === p.feeLabel)) {
     await call(`/invoices/${encodeURIComponent(invoiceId)}`, {
       method: 'PUT',
@@ -216,7 +249,7 @@ export async function recordCardPayment(invoiceId: string, p: { fee: number; fee
             quantity: 1,
             rate: p.fee,
             ...(adminEnv.zohoAccountId ? { account_id: adminEnv.zohoAccountId } : {}),
-            ...(adminEnv.zohoTaxId && inv.line_items.some((l) => l.tax_id) ? { tax_id: adminEnv.zohoTaxId } : {}),
+            ...(taxId ? { tax_id: taxId } : {}),
           },
         ],
       }),
