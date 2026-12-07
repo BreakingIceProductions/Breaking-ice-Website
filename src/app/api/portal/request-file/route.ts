@@ -15,6 +15,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}))
   const a = await projectAccess(typeof body.project === 'string' ? body.project : null)
   if (!a || typeof body.id !== 'string') return json({ ok: false }, 404)
+  if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
   if (a.session.demo) return json({ ok: true })
   if (!driveReady()) return json({ ok: false }, 503)
   if (limited(`req:${a.session.email}`, 20, 60 * 60_000)) return json({ ok: false, error: 'too-many' }, 429)

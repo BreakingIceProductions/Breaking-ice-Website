@@ -4,11 +4,10 @@ import { startPreview } from '@/portal/auth'
 
 export const runtime = 'nodejs'
 
-/** ?client=<id>&next=/portal/…: opens the client's portal as they see it (see startPreview). */
+/** ?client=<id>&next=/portal/…: opens the client's portal as they see it (see startPreview). View-only sign-ins may look too; their preview changes nothing. */
 export async function GET(req: Request) {
   const admin = await adminFromRequest(req)
   if (!admin) return NextResponse.redirect(new URL('/admin/sign-in', req.url))
-  if (admin.viewOnly) return NextResponse.redirect(new URL('/admin', req.url))
   const u = new URL(req.url)
   const client = u.searchParams.get('client') ?? ''
   const next = u.searchParams.get('next') ?? '/portal'

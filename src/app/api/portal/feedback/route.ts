@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   const approve = body.action === 'approve'
   const note = String(body.note ?? '').trim().slice(0, 4000)
   if (!approve && !note) return json({ ok: false, error: 'note' }, 400)
+  if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
   if (a.session.demo) return json({ ok: true })
   if (limited(`fb:${a.session.email}`, 30, 60 * 60_000)) return json({ ok: false, error: 'too-many' }, 429)
 

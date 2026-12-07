@@ -20,6 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
   const d = a?.project.deliverables?.find((x) => x._key === key)
   if (!a || !d || !canDownloadVideo(a.project, d)) return json({ ok: false }, 404)
   if (a.session.demo) return json({ ok: false, error: 'This is a sample video. In a real project it downloads straight from Vimeo.' }, 404)
+  if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
   const url = new URL(req.url)
   if (driveReady()) {
     const files = await listProjectFiles(a.project).catch(() => [])

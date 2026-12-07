@@ -58,6 +58,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false }, 403)
   const session = await getSession()
   if (!session) return json({ ok: false }, 401)
+  if (session.guest) return json({ ok: false, error: 'view-only' }, 403)
   const body = await req.json().catch(() => ({}))
   const tab = body.tab === 'assistant' ? 'assistant' : body.tab === 'josh' ? 'josh' : null
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : ''

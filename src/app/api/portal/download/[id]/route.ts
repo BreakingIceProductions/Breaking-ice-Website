@@ -17,6 +17,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const f = await fileInProject(a.project, id)
     if (!f) return json({ ok: false }, 404)
+    // A view-only guest looks at the portal; the client's files stay theirs.
+    if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
     if (f.from === 'Final Files' && firstChunk(req) && !limited(`dl:${a.session.email}:${f.id}`, 1, 10 * 60_000)) {
       await addActivity(a.project._id, `${whoIs(a)} downloaded ${f.name}`, 'download')
     }

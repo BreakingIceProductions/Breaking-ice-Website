@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}))
   const a = await projectAccess(typeof body.project === 'string' ? body.project : null)
   if (!a) return json({ ok: false }, 404)
+  if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
   if (a.session.demo) return json({ ok: true })
   if (limited(`done:${a.session.email}`, 20, 60 * 60_000)) return json({ ok: false, error: 'too-many' }, 429)
   const names: string[] = (Array.isArray(body.files) ? body.files : []).slice(0, 50).map((f: { name?: string }) => String(f?.name ?? '').slice(0, 200))

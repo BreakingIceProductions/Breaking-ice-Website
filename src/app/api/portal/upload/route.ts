@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   if (!name || !Number.isFinite(size) || size <= 0) return json({ ok: false, error: 'invalid' }, 400)
   if (size > MAX_UPLOAD_BYTES) return json({ ok: false, error: 'too-big' }, 400)
   if (BLOCKED.test(name)) return json({ ok: false, error: 'type' }, 400)
+  if (a.session.guest) return json({ ok: false, error: 'view-only' }, 403)
   if (a.session.demo) return json({ ok: true, demo: true })
   if (!driveReady()) return json({ ok: false, error: 'not-configured' }, 503)
   if (limited(`up:${a.session.email}:${ipOf(req)}`, 60, 60 * 60_000)) return json({ ok: false, error: 'too-many' }, 429)

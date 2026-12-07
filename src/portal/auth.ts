@@ -154,7 +154,7 @@ async function previewSession(): Promise<Session | null> {
     // Loaded lazily: the back office's auth imports portal helpers.
     const { getAdminSession } = await import('@/admin/auth')
     const admin = await getAdminSession()
-    return admin ? { email: admin.email.toLowerCase(), preview: payload.c } : null
+    return admin ? { email: admin.email.toLowerCase(), preview: payload.c, ...(admin.viewOnly && { guest: true }) } : null
   } catch {
     return null
   }
