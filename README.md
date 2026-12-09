@@ -31,6 +31,19 @@ Vercel Web Analytics (page views) plus custom events: `Contact form sent`, `Cont
 `Booking link click`, `Email click`, `Phone click`, `Video play`. Enable Web Analytics on the
 project in Vercel to start recording; custom events need Vercel Pro.
 
+## Client sign-in and passwords
+
+Clients sign in with an emailed link or 6-digit code (`src/portal/auth.ts`). A password is optional:
+once signed in, they set one under **Password and sign-in** (`/portal/account`) and can then pick
+“Use a password instead” on the sign-in page. Josh never sees or sets passwords.
+
+- Hashed with scrypt (`src/portal/passwords.ts`), stored in `portal-pw.<sha256 of email>` records in the portal dataset.
+  Ids with a dot are never served without a token; the type is deliberately not in the Studio schema.
+- Setting a first password, or one without knowing the old one, needs an email sign-in in the last 15 minutes
+  (the page sends a code for that). Forgetting a password = sign in by email and set a new one.
+- Every set, change or removal emails the client a notice. Wrong passwords share the 10-an-hour cap with codes.
+- Removing a contact in the Studio still locks them out, password or not.
+
 ## Back office
 
 `/admin` is the private back office: dashboard, projects by pipeline stage, and a project page.

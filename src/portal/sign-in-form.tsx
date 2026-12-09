@@ -14,13 +14,15 @@ type Props = {
 }
 
 export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo, initialPending, next, notice }: Props) {
-  const [step, setStep] = useState<'email' | 'code'>(initialPending ? 'code' : 'email')
+  const [step, setStep] = useState<'email' | 'code' | 'password'>(initialPending ? 'code' : 'email')
   const [email, setEmail] = useState(initialPending ?? '')
   const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const codeRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
+  const passRef = useRef<HTMLInputElement>(null)
   const headRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -83,6 +85,93 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
       setError('We couldn’t reach the server. Check your connection and try again.')
     }
     setBusy(false)
+  }
+
+  async function signInWithPassword(e?: React.FormEvent) {
+    e?.preventDefault()
+    setError('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('That email doesn’t look quite right.')
+      emailRef.current?.focus()
+      return
+    }
+    if (!password) {
+      setError('Type your password.')
+      passRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await fetch('/api/portal/password/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, next }) })
+      const j = await r.json().catch(() => ({}))
+      if (r.ok) {
+        window.location.assign(j.next || '/portal')
+        return
+      }
+      setError(
+        j.error === 'too-many' ? 'That’s a lot of tries. Wait a while, or email yourself a sign-in link instead.'
+        : j.error === 'not-configured' ? 'The client portal isn’t switched on yet. Email josh@breakingiceproductions.com and we’ll send what you need.'
+        : 'That email and password don’t match. Haven’t set a password, or forgot it? Email yourself a sign-in link instead.',
+      )
+      setPassword('')
+      passRef.current?.focus()
+    } catch {
+      setError('We couldn’t reach the server. Check your connection and try again.')
+    }
+    setBusy(false)
+  }
+
+  function backToEmailLink() {
+    setStep('email')
+    setPassword('')
+    setError('')
+    setTimeout(() => emailRef.current?.focus(), 0)
+  }
+
+  if (step === 'password') {
+    return (
+      <div className="stack signin-step" style={{ gap: 'var(--space-6)' }}>
+        <h1 className="h1">{headline}</h1>
+        {notice && <p className="notice" role="status" style={{ margin: 0 }}>{notice}</p>}
+        <form onSubmit={signInWithPassword} className="stack" style={{ gap: 'var(--space-4)' }} noValidate>
+          <div className="field">
+            <label htmlFor="p-email">Email</label>
+            <input
+              ref={emailRef}
+              id="p-email"
+              className="input"
+              type="email"
+              autoComplete="username"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error ? true : undefined}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="p-pass">Password</label>
+            <input
+              ref={passRef}
+              id="p-pass"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'p-err' : undefined}
+            />
+          </div>
+          {error && <p id="p-err" role="alert" className="err" style={{ margin: 0 }}>{error}</p>}
+          <div className="btn-row">
+            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
+          </div>
+        </form>
+        <div className="btn-row">
+          <button type="button" className="linklike" onClick={backToEmailLink} disabled={busy}>Forgot it? Email me a sign-in link</button>
+        </div>
+      </div>
+    )
   }
 
   async function preview() {
@@ -172,6 +261,19 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
         </div>
       </form>
+      <div className="btn-row">
+        <button
+          type="button"
+          className="linklike"
+          onClick={() => {
+            setStep('password')
+            setError('')
+            setTimeout(() => (email ? passRef.current : emailRef.current)?.focus(), 0)
+          }}
+        >
+          Use a password instead
+        </button>
+      </div>
       {demo && (
         <div className="demo-box">
           <strong>Curious what it looks like?</strong>

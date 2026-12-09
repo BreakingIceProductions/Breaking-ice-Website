@@ -217,7 +217,16 @@ export type DriveFile = {
 
 /** preview: the back office viewing a client's portal (the client's id). Read-only. */
 /** preview: the back office viewing as that client. guest: a view-only back-office sign-in doing so, which may look but never change anything. */
-export type Session = { email: string; name?: string; demo?: boolean; preview?: string; guest?: boolean }
+export type Session = {
+  email: string
+  name?: string
+  demo?: boolean
+  preview?: string
+  guest?: boolean
+  /** When this session began (ms), and how: older sessions have neither. */
+  signedInAt?: number
+  method?: 'email' | 'password'
+}
 
 /** A quote as the client sees it. Amounts come from the project; everything else from the quote record. */
 export type PortalQuote = {

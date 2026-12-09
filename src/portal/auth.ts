@@ -8,11 +8,12 @@ import { DEMO_EMAIL } from './samples'
 import type { Session } from './types'
 
 /**
- * Sign-in without passwords or a database:
+ * Sign-in by email, with an optional password (see passwords.ts):
  *  - "Email me a sign-in link" sends one email holding a link AND a 6-digit code.
  *  - The link carries a signed token that expires in 15 minutes.
  *  - The code is tied to a random value in a short-lived cookie on the device that
  *    asked, so it only works there, and only 5 wrong tries are allowed per request.
+ *  - Clients who set a password can use it instead; the email link stays as the way back in.
  *  - Success sets a signed session cookie for 30 days. Access itself is checked
  *    against the client's contact list on every page, so removing someone in the
  *    Studio locks them out straight away.
@@ -102,9 +103,13 @@ export async function checkCode(code: string): Promise<{ ok: true; email: string
   return { ok: false, reason: attempts + 1 >= 5 ? 'locked' : 'wrong' }
 }
 
-export async function startSession(email: string, demo = false) {
-  const jwt = await new SignJWT({ e: email, d: demo, p: 'session' })
+/** How someone signed in. "email" means they just proved they can read that inbox (link or code). */
+export type SignInMethod = 'email' | 'password'
+
+export async function startSession(email: string, demo = false, method: SignInMethod = 'email') {
+  const jwt = await new SignJWT({ e: email, d: demo, p: 'session', m: method })
     .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
     .setExpirationTime(`${demo ? 1 : SESSION_DAYS}d`)
     .sign(key())
   ;(await cookies()).set(SESSION, jwt, {
@@ -125,7 +130,12 @@ export async function getSession(): Promise<Session | null> {
   try {
     const { payload } = await jwtVerify(raw, key())
     if (payload.p !== 'session' || typeof payload.e !== 'string') return null
-    return { email: payload.e, demo: payload.d === true || payload.e === DEMO_EMAIL }
+    return {
+      email: payload.e,
+      demo: payload.d === true || payload.e === DEMO_EMAIL,
+      ...(typeof payload.iat === 'number' && { signedInAt: payload.iat * 1000 }),
+      ...((payload.m === 'email' || payload.m === 'password') && { method: payload.m }),
+    }
   } catch {
     return null
   }
@@ -159,6 +169,11 @@ async function previewSession(): Promise<Session | null> {
     return null
   }
 }
+
+/** Signed in through their inbox in the last 15 minutes: enough to set or reset a password without the old one. */
+export const RECENT_MINUTES = 15
+export const recentEmailSignIn = (s: Session) =>
+  s.method === 'email' && typeof s.signedInAt === 'number' && Date.now() - s.signedInAt < RECENT_MINUTES * 60_000
 
 export async function endSession() {
   const jar = await cookies()

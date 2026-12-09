@@ -123,6 +123,29 @@ ${para('Didn’t ask for this? You can ignore it; nothing changes.', `color:${MU
   return { subject: `Your Breaking Ice sign-in code: ${code}`, html, text: `Sign in: ${link}\n\nOr type this code on the sign-in page: ${code}\n\nBoth work for 15 minutes.` }
 }
 
+/** Sent whenever a portal password is set, changed or removed, so a change nobody asked for gets noticed. */
+export function passwordChangedEmail({ change, link }: { change: 'set' | 'changed' | 'removed'; link: string }) {
+  const what = change === 'set' ? 'You set a password' : change === 'changed' ? 'Your password was changed' : 'Your password was removed'
+  const detail =
+    change === 'removed'
+      ? 'From now on you sign in with an emailed link or code, as before.'
+      : 'You can sign in with it, or with an emailed link or code as before.'
+  const html = layout({
+    eyebrow: 'Client portal',
+    preview: `${what} for the Breaking Ice client portal.`,
+    body: `
+${para(`<span style="font:bold 24px/30px ${FONT}">${what}</span>`, 'padding-top:10px')}
+${para(`${what} for the Breaking Ice client portal. ${detail}`)}
+${para('Wasn’t you? Sign in with an emailed link and set a new password, then reply to this email so we can look into it.', `color:${MUTED};font-size:13px`)}
+<tr><td style="padding:22px 32px 0">${button(link, 'Open the portal')}</td></tr>`,
+  })
+  return {
+    subject: `${what} for your Breaking Ice portal`,
+    html,
+    text: `${what} for the Breaking Ice client portal. ${detail}\n\nWasn’t you? Sign in with an emailed link at ${link} and set a new password, then reply to this email.`,
+  }
+}
+
 export function adminSignInEmail({ link, code }: { link: string; code: string }) {
   const html = layout({
     eyebrow: 'Back office',

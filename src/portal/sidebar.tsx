@@ -167,6 +167,7 @@ export function PortalSidebar({ projects, quotes, waiting, producer, galleries =
             </div>
           )}
           <div className="ps-out">
+            <Link href="/portal/account" aria-current={pathname === '/portal/account' ? 'page' : undefined}>Password and sign-in</Link>
             <a href="/" target="_blank" rel="noopener">Website ↗</a>
           </div>
         </div>
