@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 
 type Props = {
   headline: string
-  intro: string
+  /** Unused since passwords came first; kept so the page's settings still fit. */
+  intro?: string
   checkHeadline: string
   checkMessage: string
   demo: boolean
@@ -13,8 +14,8 @@ type Props = {
   notice?: string
 }
 
-export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo, initialPending, next, notice }: Props) {
-  const [step, setStep] = useState<'email' | 'code' | 'password'>(initialPending ? 'code' : 'email')
+export function SignInForm({ headline, checkHeadline, checkMessage, demo, initialPending, next, notice }: Props) {
+  const [step, setStep] = useState<'email' | 'code' | 'password'>(initialPending ? 'code' : 'password')
   const [email, setEmail] = useState(initialPending ?? '')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -111,7 +112,7 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
       setError(
         j.error === 'too-many' ? 'That’s a lot of tries. Wait a while, or email yourself a sign-in link instead.'
         : j.error === 'not-configured' ? 'The client portal isn’t switched on yet. Email josh@breakingiceproductions.com and we’ll send what you need.'
-        : 'That email and password don’t match. Haven’t set a password, or forgot it? Email yourself a sign-in link instead.',
+        : 'That email and password don’t match. Forgot it, or haven’t set one yet? Use the link below and we’ll email you a code.',
       )
       setPassword('')
       passRef.current?.focus()
@@ -132,6 +133,7 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
     return (
       <div className="stack signin-step" style={{ gap: 'var(--space-6)' }}>
         <h1 className="h1">{headline}</h1>
+        <p className="muted body-lg" style={{ margin: 0 }}>Sign in with your email and password.</p>
         {notice && <p className="notice" role="status" style={{ margin: 0 }}>{notice}</p>}
         <form onSubmit={signInWithPassword} className="stack" style={{ gap: 'var(--space-4)' }} noValidate>
           <div className="field">
@@ -168,8 +170,15 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
           </div>
         </form>
         <div className="btn-row">
-          <button type="button" className="linklike" onClick={backToEmailLink} disabled={busy}>Forgot it? Email me a sign-in link</button>
+          <button type="button" className="linklike" onClick={backToEmailLink} disabled={busy}>Forgot your password, or don’t have one yet?</button>
         </div>
+        {demo && (
+          <div className="demo-box">
+            <strong>Curious what it looks like?</strong>
+            <span className="muted small">Open a sample project with made-up content. Nothing is sent anywhere.</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={preview} disabled={busy}>See a sample project</button>
+          </div>
+        )}
       </div>
     )
   }
@@ -236,8 +245,8 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
 
   return (
     <div className="stack signin-step" style={{ gap: 'var(--space-6)' }}>
-      <h1 className="h1">{headline}</h1>
-      <p className="muted body-lg" style={{ margin: 0 }}>{intro}</p>
+      <h1 className="h1">Sign in with an emailed code</h1>
+      <p className="muted body-lg" style={{ margin: 0 }}>Forgot your password, or don’t have one yet? We’ll email you a link and a 6-digit code. Once you’re in, you can choose a new password.</p>
       {notice && <p className="notice" role="status" style={{ margin: 0 }}>{notice}</p>}
       <form onSubmit={send} className="stack" style={{ gap: 'var(--space-4)' }} noValidate>
         <div className="field">
@@ -258,9 +267,10 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
         </div>
         {error && <p id="p-err" role="alert" className="err" style={{ margin: 0 }}>{error}</p>}
         <div className="btn-row">
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
         </div>
       </form>
+      <p className="muted small" style={{ margin: 0 }}>Email not arriving? Some company filters block it. Contact Josh and he’ll give you a temporary password.</p>
       <div className="btn-row">
         <button
           type="button"
@@ -271,16 +281,9 @@ export function SignInForm({ headline, intro, checkHeadline, checkMessage, demo,
             setTimeout(() => (email ? passRef.current : emailRef.current)?.focus(), 0)
           }}
         >
-          Use a password instead
+          ← Back to password sign-in
         </button>
       </div>
-      {demo && (
-        <div className="demo-box">
-          <strong>Curious what it looks like?</strong>
-          <span className="muted small">Open a sample project with made-up content. Nothing is sent anywhere.</span>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={preview} disabled={busy}>See a sample project</button>
-        </div>
-      )}
     </div>
   )
 }

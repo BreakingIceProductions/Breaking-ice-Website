@@ -103,25 +103,25 @@ export async function checkCode(code: string): Promise<{ ok: true; email: string
   return { ok: false, reason: attempts + 1 >= 5 ? 'locked' : 'wrong' }
 }
 
-/** How someone signed in. "email" means they just proved they can read that inbox (link or code). */
-export type SignInMethod = 'email' | 'password'
+/**
+ * How someone signed in. "email": they just proved they can read that inbox (link or code).
+ * "temporary": a password Josh made for them, good only for choosing their own (see passwords.ts).
+ */
+export type SignInMethod = 'email' | 'password' | 'temporary'
+/** A temporary-password sign-in lasts long enough to choose a password, nothing more. */
+const TEMPORARY_MINUTES = 30
 
 export async function startSession(email: string, demo = false, method: SignInMethod = 'email') {
+  const seconds = method === 'temporary' ? TEMPORARY_MINUTES * 60 : (demo ? 1 : SESSION_DAYS) * 86_400
   const jwt = await new SignJWT({ e: email, d: demo, p: 'session', m: method })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${demo ? 1 : SESSION_DAYS}d`)
+    .setExpirationTime(`${seconds}s`)
     .sign(key())
-  ;(await cookies()).set(SESSION, jwt, {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: (demo ? 1 : SESSION_DAYS) * 86_400,
-  })
+  ;(await cookies()).set(SESSION, jwt, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: seconds })
 }
 
-export async function getSession(): Promise<Session | null> {
+async function readSession(): Promise<Session | null> {
   if (!sessionSecret()) return null
   const preview = await previewSession()
   if (preview) return preview
@@ -134,12 +134,24 @@ export async function getSession(): Promise<Session | null> {
       email: payload.e,
       demo: payload.d === true || payload.e === DEMO_EMAIL,
       ...(typeof payload.iat === 'number' && { signedInAt: payload.iat * 1000 }),
-      ...((payload.m === 'email' || payload.m === 'password') && { method: payload.m }),
+      ...((payload.m === 'email' || payload.m === 'password' || payload.m === 'temporary') && { method: payload.m }),
     }
   } catch {
     return null
   }
 }
+
+/**
+ * The signed-in client, for every page and API. A temporary-password sign-in doesn't count:
+ * it only opens the password page (getAccountSession), so it fails closed everywhere else.
+ */
+export async function getSession(): Promise<Session | null> {
+  const s = await readSession()
+  return s?.method === 'temporary' ? null : s
+}
+
+/** Like getSession, but also lets in a temporary-password sign-in. Only for choosing a password. */
+export const getAccountSession = readSession
 
 /**
  * "View as client" from the back office: a short cookie naming the client, honoured only
@@ -173,7 +185,7 @@ async function previewSession(): Promise<Session | null> {
 /** Signed in through their inbox in the last 15 minutes: enough to set or reset a password without the old one. */
 export const RECENT_MINUTES = 15
 export const recentEmailSignIn = (s: Session) =>
-  s.method === 'email' && typeof s.signedInAt === 'number' && Date.now() - s.signedInAt < RECENT_MINUTES * 60_000
+  s.method === 'temporary' || (s.method === 'email' && typeof s.signedInAt === 'number' && Date.now() - s.signedInAt < RECENT_MINUTES * 60_000)
 
 export async function endSession() {
   const jar = await cookies()

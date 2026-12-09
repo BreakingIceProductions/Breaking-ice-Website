@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Chip, type ChipTone } from './viz'
 import { applyAction, cleanTag, FIELD_MAX, mergePeople, normEmail, PeopleError, sameTag, STARTER_TAGS, type BasePerson, type PeopleAction, type PeopleStore, type Person, type PersonField } from '../people-shared'
 
@@ -362,6 +362,7 @@ function PanelBody({ person, people, allTags, canEdit, busy, note, setNote, send
             {person.source === 'lead' && person.leadHref && <Link className="text-link" href={person.leadHref}>Open the lead</Link>}
           </p>
           {!reachable && <p className="pp-explain">Tags, phone and notes are kept by email. Add their email first.</p>}
+          {person.source === 'client' && person.email && canEdit && <PortalPassword key={person.email} email={person.email} />}
           {person.source === 'client' && person.email && canEdit && <OneTimeLink email={person.email} />}
         </>
       )}
@@ -516,6 +517,111 @@ function ManageTags({ tags, count, busy, note, send, onDone }: { tags: string[];
         {!tags.length && <li className="muted small">No tags left.</li>}
       </ul>
       <p className={`small pp-msg${note?.bad ? ' pp-bad' : ' muted'}`} role="status">{note?.text}</p>
+    </div>
+  )
+}
+
+type PasswordStatus =
+  | { state: 'none' }
+  | { state: 'set'; setAt: string }
+  | { state: 'temporary'; setAt: string; expiresAt?: string; expired: boolean; setBy?: string }
+
+const pwDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
+
+/**
+ * A client contact's portal password. Reset makes a temporary password that Josh gives them
+ * himself (text, phone, Teams), for clients whose company filters block our emails. It's shown
+ * once; the first time they use it, the portal makes them choose their own.
+ */
+function PortalPassword({ email }: { email: string }) {
+  const [status, setStatus] = useState<PasswordStatus | null>(null)
+  const [temp, setTemp] = useState<{ password: string; days: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState<'reset' | 'remove' | null>(null)
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/admin/portal-password?email=${encodeURIComponent(email)}`).catch(() => null)
+    const d = r ? await r.json().catch(() => ({})) : {}
+    if (r?.ok && d.status) setStatus(d.status)
+    else setMsg({ text: d.message || 'Couldn’t check their password.', bad: true })
+  }, [email])
+  useEffect(() => { void load() }, [load])
+
+  const act = async (method: 'POST' | 'DELETE') => {
+    setBusy(true)
+    setMsg(null)
+    const r = await fetch('/api/admin/portal-password', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null)
+    const d = r ? await r.json().catch(() => ({})) : {}
+    setBusy(false)
+    setConfirming(null)
+    if (!r?.ok) return setMsg({ text: d.message || 'That didn’t work. Try again.', bad: true })
+    if (method === 'POST') {
+      setTemp({ password: d.password, days: d.days })
+      setCopied(false)
+    } else setMsg({ text: 'Password removed. They’ll sign in with an emailed code until they set a new one.' })
+    void load()
+  }
+
+  const copy = async () => {
+    if (!temp) return
+    try {
+      await navigator.clipboard.writeText(temp.password)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  const line =
+    !status ? 'Checking…'
+    : status.state === 'none' ? 'No password yet. They sign in with an emailed code.'
+    : status.state === 'set' ? `Has their own password, set ${pwDate(status.setAt)}.`
+    : status.expired ? `Temporary password from ${pwDate(status.setAt)} expired without being used.`
+    : `Temporary password waiting to be used, good until ${pwDate(status.expiresAt)}.`
+
+  return (
+    <div className="stack gap-8px">
+      <span className="eyebrow">Portal password</span>
+      <p className="pp-explain" role="status">{line}</p>
+      {temp ? (
+        <>
+          <input className="input" readOnly value={temp.password} aria-label="Temporary password" style={{ fontFamily: 'monospace', fontSize: 18, letterSpacing: 1 }} onFocus={(e) => e.currentTarget.select()} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={copy}>{copied ? 'Copied' : 'Copy password'}</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTemp(null)}>Done</button>
+          </div>
+          <p className="pp-explain">
+            Give it to them yourself with the sign-in address: breakingiceproductions.com/portal. It works for {temp.days} days, and the first time they use it
+            they choose their own password. You won’t see it again once you close this; make a new one if it’s lost.
+          </p>
+        </>
+      ) : confirming ? (
+        <div className="stack gap-8px">
+          <p className="pp-explain">
+            {confirming === 'reset'
+              ? status?.state === 'set' ? 'Their current password stops working right away. Make a temporary one?' : 'Make a temporary password for them?'
+              : 'Remove their password? They’ll need an emailed code to sign in.'}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(confirming === 'reset' ? 'POST' : 'DELETE')}>
+              {busy ? 'Working…' : confirming === 'reset' ? 'Make temporary password' : 'Remove password'}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={() => setConfirming(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        status && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming('reset')}>
+              {status.state === 'none' ? 'Give them a password' : 'Reset password'}
+            </button>
+            {status.state !== 'none' && <button type="button" className="linklike pp-danger" disabled={busy} onClick={() => setConfirming('remove')}>Remove password</button>}
+          </div>
+        )
+      )}
+      {msg && <p className={`pp-explain${msg.bad ? ' pp-bad' : ''}`} role="alert">{msg.text}</p>}
     </div>
   )
 }

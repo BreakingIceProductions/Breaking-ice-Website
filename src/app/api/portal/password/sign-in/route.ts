@@ -2,7 +2,7 @@ import { normEmail, startSession } from '@/portal/auth'
 import { portalReady } from '@/portal/config'
 import { countSignInAttempt, findClientsByEmail } from '@/portal/data'
 import { ipOf, json, limited, sameOrigin } from '@/portal/http'
-import { verifyPassword } from '@/portal/passwords'
+import { setPasswordPath, verifyPassword } from '@/portal/passwords'
 
 export const runtime = 'nodejs'
 
@@ -22,10 +22,15 @@ export async function POST(req: Request) {
   // Shared hourly cap per address (with the emailed code), counted before checking, across every server instance.
   if (!(await countSignInAttempt(email))) return json({ ok: false, error: 'too-many' }, 429)
 
-  const ok = await verifyPassword(email, password)
+  const r = await verifyPassword(email, password)
   // A right password for someone no longer on a contact list still gets nowhere.
-  if (!ok || !(await findClientsByEmail(email)).length) return json({ ok: false, error: 'wrong' }, 400)
-  await startSession(email, false, 'password')
+  if (!r.ok || !(await findClientsByEmail(email)).length) return json({ ok: false, error: 'wrong' }, 400)
   const next = typeof body.next === 'string' && body.next.startsWith('/portal') ? body.next : '/portal'
+  if (r.temporary) {
+    // A temporary password only gets them as far as choosing their own.
+    await startSession(email, false, 'temporary')
+    return json({ ok: true, next: setPasswordPath(next) })
+  }
+  await startSession(email, false, 'password')
   return json({ ok: true, next })
 }

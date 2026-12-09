@@ -225,7 +225,7 @@ export type Session = {
   guest?: boolean
   /** When this session began (ms), and how: older sessions have neither. */
   signedInAt?: number
-  method?: 'email' | 'password'
+  method?: 'email' | 'password' | 'temporary'
 }
 
 /** A quote as the client sees it. Amounts come from the project; everything else from the quote record. */

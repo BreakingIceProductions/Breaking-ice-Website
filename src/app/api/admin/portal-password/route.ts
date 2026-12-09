@@ -1,0 +1,53 @@
+import { adminFromRequest } from '@/admin/auth'
+import { normEmail } from '@/portal/auth'
+import { portalReady } from '@/portal/config'
+import { findClientsByEmail } from '@/portal/data'
+import { json } from '@/portal/http'
+import { passwordStatus, removePassword, setTemporaryPassword, TEMPORARY_DAYS } from '@/portal/passwords'
+
+export const runtime = 'nodejs'
+
+/**
+ * A client contact's portal password, from the back office.
+ *  GET    ?email=…  → whether they have one (never the password itself)
+ *  POST   { email } → a new temporary password for Josh to give them himself (shown once).
+ *                     It replaces whatever they had; they choose their own the first time they use it.
+ *  DELETE { email } → no password; they sign in by email until they set one.
+ */
+async function target(req: Request, email: string) {
+  const admin = await adminFromRequest(req)
+  if (!admin) return { error: json({ ok: false, error: 'signed-out' }, 401) }
+  const e = normEmail(email).slice(0, 200)
+  if (!e) return { error: json({ ok: false, error: 'invalid', message: 'This person has no email.' }, 400) }
+  if (admin.sample) return { admin, email: e, sample: true }
+  if (!portalReady()) return { error: json({ ok: false, error: 'not-configured', message: 'The portal isn’t set up yet.' }, 503) }
+  if (!(await findClientsByEmail(e)).length)
+    return { error: json({ ok: false, error: 'not-contact', message: 'That email isn’t a contact on any client, so a password wouldn’t let them in.' }, 400) }
+  return { admin, email: e, sample: false }
+}
+
+export async function GET(req: Request) {
+  const t = await target(req, new URL(req.url).searchParams.get('email') ?? '')
+  if ('error' in t) return t.error
+  if (t.sample) return json({ ok: true, status: { state: 'none' } })
+  return json({ ok: true, status: await passwordStatus(t.email) })
+}
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => ({}))
+  const t = await target(req, String(body.email ?? ''))
+  if ('error' in t) return t.error
+  if (t.sample) return json({ ok: true, sample: true, password: 'samp-le00-pass', days: TEMPORARY_DAYS })
+  const { password, expiresAt } = await setTemporaryPassword(t.email, t.admin.email)
+  console.info('[admin] temporary portal password made', { by: t.admin.email, for: t.email })
+  return json({ ok: true, password, expiresAt, days: TEMPORARY_DAYS })
+}
+
+export async function DELETE(req: Request) {
+  const body = await req.json().catch(() => ({}))
+  const t = await target(req, String(body.email ?? ''))
+  if ('error' in t) return t.error
+  if (!t.sample) await removePassword(t.email)
+  console.info('[admin] portal password removed', { by: t.admin.email, for: t.email })
+  return json({ ok: true })
+}

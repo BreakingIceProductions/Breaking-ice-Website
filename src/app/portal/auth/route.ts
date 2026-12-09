@@ -1,3 +1,4 @@
+import { afterEmailSignIn } from '@/portal/passwords'
 import { NextResponse } from 'next/server'
 import { readLinkToken, startSession } from '@/portal/auth'
 import { findClientsByEmail, portalClient } from '@/portal/data'
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
   if (!t || !(await findClientsByEmail(t.email)).length) return fail(url)
   if (t.once) return confirmPage(token)
   await startSession(t.email)
-  return NextResponse.redirect(new URL(t.next, url), 303)
+  return NextResponse.redirect(new URL(await afterEmailSignIn(t.email, t.next), url), 303)
 }
 
 /** The button on the one-time link page. */
@@ -55,5 +56,5 @@ export async function POST(req: Request) {
   const t = await readLinkToken(String(form?.get('token') ?? ''))
   if (!t?.once || !(await findClientsByEmail(t.email)).length || !(await claimOnce(t.once, t.email))) return fail(url)
   await startSession(t.email)
-  return NextResponse.redirect(new URL(t.next, url), 303)
+  return NextResponse.redirect(new URL(await afterEmailSignIn(t.email, t.next), url), 303)
 }

@@ -5,10 +5,13 @@ import { portalReady } from './config'
 import { portalClient } from './data'
 
 /**
- * Optional client passwords, on top of the emailed link and code.
+ * Client passwords: the main way in. The emailed code is the fallback for a forgotten password.
  *
- *  - Clients choose their own password once they're signed in (Josh never sees it).
- *    Forgetting it is fine: the email link still works and lets them set a new one.
+ *  - Clients choose their own password (Josh never sees it). After an email sign-in, anyone
+ *    without one is asked to set one.
+ *  - For clients whose company blocks our emails, Josh makes a temporary password in the
+ *    back office and gives it to them himself. It works for 7 days, and only to choose their own:
+ *    signing in with it opens nothing but the "choose your password" page.
  *  - Stored as an scrypt hash (random salt per password) in a "portal-pw.<sha256 of email>"
  *    record. Sanity never serves documents whose id contains a dot without a token,
  *    so these stay unreadable even if the dataset itself is public. They're not in the Studio schema.
@@ -19,7 +22,20 @@ import { portalClient } from './data'
 export const PASSWORD_MIN = 10
 export const PASSWORD_MAX = 200
 
-type PasswordDoc = { _id: string; _type: 'portalPassword'; hash: string; setAt: string }
+type PasswordDoc = {
+  _id: string
+  _type: 'portalPassword'
+  hash: string
+  setAt: string
+  /** Made by Josh in the back office: has to be replaced on first use, and stops working after expiresAt. */
+  temporary?: boolean
+  expiresAt?: string
+  setBy?: string
+}
+
+export const TEMPORARY_DAYS = 7
+/** No 0/O, 1/l/I, so it can be read out over the phone. */
+const READABLE = 'abcdefghjkmnpqrstuvwxyz23456789'
 
 const N = 2 ** 15
 const R = 8
@@ -63,28 +79,43 @@ export function passwordProblem(password: string, email: string): string | null 
   return null
 }
 
+const expired = (d: PasswordDoc) => Boolean(d.temporary && d.expiresAt && Date.parse(d.expiresAt) < Date.now())
+
+const readDoc = async (email: string) =>
+  portalReady() ? await portalClient.getDocument<PasswordDoc>(docId(email)).catch(() => undefined) : undefined
+
+/** What the client and the back office are shown. Never the hash. */
+export type PasswordStatus =
+  | { state: 'none' }
+  | { state: 'set'; setAt: string }
+  | { state: 'temporary'; setAt: string; expiresAt?: string; expired: boolean; setBy?: string }
+
+export async function passwordStatus(email: string): Promise<PasswordStatus> {
+  const doc = await readDoc(email)
+  if (!doc?.hash) return { state: 'none' }
+  if (doc.temporary) return { state: 'temporary', setAt: doc.setAt, expiresAt: doc.expiresAt, expired: expired(doc), setBy: doc.setBy }
+  return { state: 'set', setAt: doc.setAt }
+}
+
+/** The client's own password (not a temporary one) is set. */
 export async function hasPassword(email: string) {
-  if (!portalReady()) return false
-  const doc = await portalClient.getDocument<PasswordDoc>(docId(email)).catch(() => undefined)
-  return Boolean(doc?.hash)
+  const doc = await readDoc(email)
+  return Boolean(doc?.hash && !doc.temporary)
 }
 
-export async function passwordSetAt(email: string) {
-  if (!portalReady()) return null
-  const doc = await portalClient.getDocument<PasswordDoc>(docId(email)).catch(() => undefined)
-  return doc?.hash ? doc.setAt : null
-}
-
-/** True only if this address has a password and it matches. Always does the same work either way. */
-export async function verifyPassword(email: string, password: string) {
-  if (!portalReady() || !password || password.length > PASSWORD_MAX) return false
-  const doc = await portalClient.getDocument<PasswordDoc>(docId(email)).catch(() => undefined)
-  if (!doc?.hash) {
+/**
+ * "ok" only if this address has a live password and it matches; "temporary" when it's one Josh made.
+ * Always does the same amount of work, so timing doesn't tell who has a password.
+ */
+export async function verifyPassword(email: string, password: string): Promise<{ ok: false } | { ok: true; temporary: boolean }> {
+  if (!portalReady() || !password || password.length > PASSWORD_MAX) return { ok: false }
+  const doc = await readDoc(email)
+  if (!doc?.hash || expired(doc)) {
     decoy ??= hashPassword(randomBytes(16).toString('hex'))
     await matches(password, await decoy).catch(() => false)
-    return false
+    return { ok: false }
   }
-  return matches(password, doc.hash).catch(() => false)
+  return (await matches(password, doc.hash).catch(() => false)) ? { ok: true, temporary: Boolean(doc.temporary) } : { ok: false }
 }
 
 export async function setPassword(email: string, password: string) {
@@ -92,6 +123,32 @@ export async function setPassword(email: string, password: string) {
   await portalClient.createOrReplace(doc)
 }
 
+/** A new temporary password for Josh to pass on, e.g. "k7mq-x4tp-9wzr" (about 60 bits). Replaces any password they had. */
+export async function setTemporaryPassword(email: string, by: string) {
+  const bytes = randomBytes(12)
+  const plain = Array.from(bytes, (b) => READABLE[b % READABLE.length]).join('').replace(/(.{4})(?=.)/g, '$1-')
+  const now = Date.now()
+  const doc: PasswordDoc = {
+    _id: docId(email),
+    _type: 'portalPassword',
+    hash: await hashPassword(plain),
+    setAt: new Date(now).toISOString(),
+    temporary: true,
+    expiresAt: new Date(now + TEMPORARY_DAYS * 86_400_000).toISOString(),
+    setBy: by,
+  }
+  await portalClient.createOrReplace(doc)
+  return { password: plain, expiresAt: doc.expiresAt! }
+}
+
 export async function removePassword(email: string) {
   await portalClient.delete(docId(email)).catch(() => {})
+}
+
+/** The "choose your password" page, then on to where they were going. */
+export const setPasswordPath = (next = '/portal') => `/portal/set-password${next && next !== '/portal' ? `?next=${encodeURIComponent(next)}` : ''}`
+
+/** After an email sign-in: anyone without a password of their own is asked to set one first. */
+export async function afterEmailSignIn(email: string, next: string) {
+  return (await hasPassword(email).catch(() => true)) ? next : setPasswordPath(next)
 }

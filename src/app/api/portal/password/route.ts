@@ -1,6 +1,6 @@
 import { after } from 'next/server'
 import { SITE_URL } from '@/lib/site'
-import { getSession, recentEmailSignIn } from '@/portal/auth'
+import { getAccountSession, recentEmailSignIn, startSession } from '@/portal/auth'
 import { countSignInAttempt, findClientsByEmail } from '@/portal/data'
 import { passwordChangedEmail, sendEmail } from '@/portal/email'
 import { json, limited, sameOrigin } from '@/portal/http'
@@ -16,7 +16,8 @@ export const runtime = 'nodejs'
  */
 async function signedIn(req: Request) {
   if (!sameOrigin(req)) return { error: json({ ok: false }, 403) }
-  const session = await getSession()
+  // Also a temporary-password sign-in: choosing their own password is what it's for.
+  const session = await getAccountSession()
   if (!session) return { error: json({ ok: false, error: 'signed-out' }, 401) }
   if (session.demo || session.preview) return { error: json({ ok: false, error: 'not-here' }, 403) }
   if (!(await findClientsByEmail(session.email)).length) return { error: json({ ok: false, error: 'signed-out' }, 401) }
@@ -53,6 +54,8 @@ export async function POST(req: Request) {
   if (problem) return json({ ok: false, error: 'weak', message: problem }, 400)
   await setPassword(session.email, password)
   notify(session.email, had ? 'changed' : 'set')
+  // From a temporary password to their own: now a normal sign-in.
+  if (session.method === 'temporary') await startSession(session.email, false, 'password')
   return json({ ok: true })
 }
 
@@ -60,6 +63,7 @@ export async function DELETE(req: Request) {
   const { session, error } = await signedIn(req)
   if (error) return error
   const body = await req.json().catch(() => ({}))
+  if (session.method === 'temporary') return json({ ok: false, error: 'not-here' }, 403)
   if (!(await hasPassword(session.email))) return json({ ok: true })
   if (!(await confirmed(session.email, String(body.current ?? ''), recentEmailSignIn(session)))) return json({ ok: false, error: 'confirm' }, 403)
   await removePassword(session.email)

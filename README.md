@@ -33,16 +33,19 @@ project in Vercel to start recording; custom events need Vercel Pro.
 
 ## Client sign-in and passwords
 
-Clients sign in with an emailed link or 6-digit code (`src/portal/auth.ts`). A password is optional:
-once signed in, they set one under **Password and sign-in** (`/portal/account`) and can then pick
-“Use a password instead” on the sign-in page. Josh never sees or sets passwords.
+Clients sign in with **email + password** (`/portal/sign-in`). The emailed link / 6-digit code is the
+“forgot your password” route. After an email sign-in, anyone without a password is asked to set one
+(`/portal/set-password`, skippable). They change it later under **Password and sign-in** (`/portal/account`).
 
+- **Admin reset** (for clients whose company blocks our emails): Back office → People → the client contact →
+  *Portal password* → **Reset password** / **Give them a password**. That makes a temporary password
+  (e.g. `k7mq-x4tp-9wzr`), shown once, good for 7 days. Josh sends it himself (text, phone, Teams).
+  Signing in with it opens only the “choose your password” page; every other page and API refuses it.
+  *Remove password* is there too. Josh never sees the passwords clients choose.
 - Hashed with scrypt (`src/portal/passwords.ts`), stored in `portal-pw.<sha256 of email>` records in the portal dataset.
   Ids with a dot are never served without a token; the type is deliberately not in the Studio schema.
-- Setting a first password, or one without knowing the old one, needs an email sign-in in the last 15 minutes
-  (the page sends a code for that). Forgetting a password = sign in by email and set a new one.
-- Every set, change or removal emails the client a notice. Wrong passwords share the 10-an-hour cap with codes.
-- Removing a contact in the Studio still locks them out, password or not.
+- Changing a password needs the current one, or an email sign-in in the last 15 minutes. Each change emails the client a notice.
+- Wrong passwords share the 10-an-hour cap per address with codes. Removing a contact in the Studio still locks them out.
 
 ## Back office
 

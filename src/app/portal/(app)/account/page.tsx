@@ -1,7 +1,7 @@
 import { recentEmailSignIn } from '@/portal/auth'
 import { requireAccess } from '@/portal/current'
 import { PasswordSettings } from '@/portal/password-settings'
-import { passwordSetAt } from '@/portal/passwords'
+import { passwordStatus } from '@/portal/passwords'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Password and sign-in' }
@@ -9,7 +9,9 @@ export const metadata = { title: 'Password and sign-in' }
 export default async function Account() {
   const { session } = await requireAccess()
   const off = Boolean(session.demo || session.preview)
-  const setAt = off ? null : await passwordSetAt(session.email)
+  const status = off ? null : await passwordStatus(session.email)
+  // A temporary password from Josh isn't theirs yet: they choose one here as if they had none.
+  const setAt = status?.state === 'set' ? status.setAt : null
 
   return (
     <div className="wrap p-home">
@@ -17,7 +19,7 @@ export default async function Account() {
         <span className="eyebrow">Your account</span>
         <h1 className="h1">Password and sign-in</h1>
         <p className="body-lg muted" style={{ margin: 0 }}>
-          You can always sign in with a link or code emailed to <strong>{session.email}</strong>. A password is optional: set one if you’d rather not wait for an email.
+          Sign in with your email and password. If you forget it, we can email a code to <strong>{session.email}</strong>, or Breaking Ice can give you a temporary one.
         </p>
       </section>
       {off ? (

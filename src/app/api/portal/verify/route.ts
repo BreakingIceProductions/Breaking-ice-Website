@@ -1,6 +1,7 @@
 import { checkCode, startSession } from '@/portal/auth'
 import { findClientsByEmail } from '@/portal/data'
 import { ipOf, json, limited, sameOrigin } from '@/portal/http'
+import { afterEmailSignIn } from '@/portal/passwords'
 
 export const runtime = 'nodejs'
 
@@ -14,5 +15,6 @@ export async function POST(req: Request) {
   if (!(await findClientsByEmail(r.email)).length) return json({ ok: false, error: 'wrong' }, 400)
   await startSession(r.email)
   const next = typeof body.next === 'string' && body.next.startsWith('/portal') ? body.next : '/portal'
-  return json({ ok: true, next })
+  // Confirming from the password pages goes straight back there.
+  return json({ ok: true, next: next.startsWith('/portal/account') || next.startsWith('/portal/set-password') ? next : await afterEmailSignIn(r.email, next) })
 }
