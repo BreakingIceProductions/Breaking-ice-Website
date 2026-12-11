@@ -115,7 +115,7 @@ export async function PaymentList({ payments, back, note, heading = 'Payments', 
               </p>
               {p.payLink?.startsWith('https://') ? (
                 <a className="btn btn-primary" href={p.payLink} target="_blank" rel="noopener noreferrer">
-                  Pay your invoice now<span className="sr-only">: {cad(p.total + fee.added)} by credit card for the {inline(p)} (opens Stripe in a new tab)</span>
+                  Pay your invoice now<span className="sr-only">: {cad(p.total + fee.added)} by credit card for {p.label} (opens Stripe in a new tab)</span>
                 </a>
               ) : (
                 <form action="/api/portal/pay" method="post">

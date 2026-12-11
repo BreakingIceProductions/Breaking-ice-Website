@@ -152,7 +152,7 @@ export default async function Home({ searchParams }: Props) {
 
       {(clients.length > 0 || active.length > 0) && (
       <section aria-labelledby="projects-h" className="p-home-sec">
-        <h2 id="projects-h" className="p-label">{active.length ? 'Projects' : !toSign.length && !retainers.length ? 'No projects on the go right now' : 'Libraries'}</h2>
+        <h2 id="projects-h" className="p-label">{active.length ? 'Projects' : !toSign.length && !retainers.length && !ready.length && !owing.length ? 'No projects on the go right now' : 'Libraries'}</h2>
         <ul className="proj-grid">
           {active.map((p) => <ProjectCard key={p._id} p={p} org={multi ? p.client.organizationName : undefined} />)}
           {clients.length > 0 && <LibraryCard cover={cover} />}
