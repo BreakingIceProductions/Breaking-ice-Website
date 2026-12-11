@@ -537,7 +537,8 @@ function PortalPassword({ email }: { email: string }) {
   const [status, setStatus] = useState<PasswordStatus | null>(null)
   const [temp, setTemp] = useState<{ password: string; days: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [confirming, setConfirming] = useState<'reset' | 'remove' | null>(null)
+  const [confirming, setConfirming] = useState<'reset' | 'remove' | 'choose' | null>(null)
+  const [chosen, setChosen] = useState('')
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -561,6 +562,20 @@ function PortalPassword({ email }: { email: string }) {
       setTemp({ password: d.password, days: d.days })
       setCopied(false)
     } else setMsg({ text: 'Password removed. They’ll sign in with an emailed code until they set a new one.' })
+    void load()
+  }
+
+  /** A password Josh picks and passes on himself. It's theirs from the start (no forced change); they can change it in their account. */
+  const choose = async () => {
+    setBusy(true)
+    setMsg(null)
+    const r = await fetch('/api/admin/portal-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: chosen }) }).catch(() => null)
+    const d = r ? await r.json().catch(() => ({})) : {}
+    setBusy(false)
+    if (!r?.ok) return setMsg({ text: d.message || 'That didn’t work. Try again.', bad: true })
+    setChosen('')
+    setConfirming(null)
+    setMsg({ text: 'Password set. Give it to them yourself with the sign-in address: breakingiceproductions.com/portal. They can change it in their account.' })
     void load()
   }
 
@@ -597,6 +612,15 @@ function PortalPassword({ email }: { email: string }) {
             they choose their own password. You won’t see it again once you close this; make a new one if it’s lost.
           </p>
         </>
+      ) : confirming === 'choose' ? (
+        <form className="stack gap-8px" onSubmit={(e) => { e.preventDefault(); void choose() }}>
+          <p className="pp-explain">{status?.state === 'none' ? 'Type the password they’ll use.' : 'Type their new password. The one they have now stops working right away.'} At least 10 characters.</p>
+          <input className="input" type="text" autoComplete="off" spellCheck={false} value={chosen} onChange={(e) => setChosen(e.target.value)} aria-label="Their new password" style={{ fontFamily: 'monospace', fontSize: 16 }} autoFocus />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || chosen.length < 10}>{busy ? 'Working…' : 'Set password'}</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setConfirming(null); setChosen('') }}>Cancel</button>
+          </div>
+        </form>
       ) : confirming ? (
         <div className="stack gap-8px">
           <p className="pp-explain">
@@ -617,6 +641,7 @@ function PortalPassword({ email }: { email: string }) {
             <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming('reset')}>
               {status.state === 'none' ? 'Give them a password' : 'Reset password'}
             </button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setMsg(null); setConfirming('choose') }}>Choose their password</button>
             {status.state !== 'none' && <button type="button" className="linklike pp-danger" disabled={busy} onClick={() => setConfirming('remove')}>Remove password</button>}
           </div>
         )

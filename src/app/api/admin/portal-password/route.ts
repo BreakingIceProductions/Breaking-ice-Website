@@ -3,13 +3,14 @@ import { normEmail } from '@/portal/auth'
 import { portalReady } from '@/portal/config'
 import { findClientsByEmail } from '@/portal/data'
 import { json } from '@/portal/http'
-import { passwordStatus, removePassword, setTemporaryPassword, TEMPORARY_DAYS } from '@/portal/passwords'
+import { passwordProblem, passwordStatus, removePassword, setPassword, setTemporaryPassword, TEMPORARY_DAYS } from '@/portal/passwords'
 
 export const runtime = 'nodejs'
 
 /**
  * A client contact's portal password, from the back office.
  *  GET    ?email=…  → whether they have one (never the password itself)
+ *  POST   { email, password } → that password, chosen by Josh, set as theirs (it doesn't expire; they can change it in their account).
  *  POST   { email } → a new temporary password for Josh to give them himself (shown once).
  *                     It replaces whatever they had; they choose their own the first time they use it.
  *  DELETE { email } → no password; they sign in by email until they set one.
@@ -37,6 +38,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}))
   const t = await target(req, String(body.email ?? ''))
   if ('error' in t) return t.error
+  if (typeof body.password === 'string' && body.password) {
+    const problem = passwordProblem(body.password, t.email)
+    if (problem) return json({ ok: false, error: 'weak', message: problem }, 400)
+    if (!t.sample) await setPassword(t.email, body.password)
+    console.info('[admin] portal password chosen by the back office', { by: t.admin.email, for: t.email })
+    return json({ ok: true, chosen: true })
+  }
   if (t.sample) return json({ ok: true, sample: true, password: 'samp-le00-pass', days: TEMPORARY_DAYS })
   const { password, expiresAt } = await setTemporaryPassword(t.email, t.admin.email)
   console.info('[admin] temporary portal password made', { by: t.admin.email, for: t.email })
