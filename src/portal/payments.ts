@@ -19,7 +19,7 @@ import type { PortalPayment, PortalSettings } from './types'
  * marks it paid and records it in Zoho Books. Only clients with portalPayments on use this.
  */
 
-const FIELDS = `_id, projectId, clientId, kind, label, amount, gst, total, status, createdAt, paidAt, method, receiptUrl, cardFee, cardFeeGst, zohoInvoiceId, zohoInvoiceNumber,
+const FIELDS = `_id, projectId, clientId, kind, label, amount, gst, total, status, createdAt, paidAt, method, receiptUrl, cardFee, cardFeeGst, zohoInvoiceId, zohoInvoiceNumber, payLink,
   "slug": *[_type == "clientProject" && _id == ^.projectId][0].slug.current,
   "projectTitle": *[_type == "clientProject" && _id == ^.projectId][0].title`
 

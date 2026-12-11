@@ -25,6 +25,23 @@ const atPath = (parts: string[]) => parts.map(encodeURIComponent).join('/')
 // Finished projects sit on Delivered even if their pipeline stage lags behind.
 const stageOf = (p: ClientProject) => (isDone(p) ? CLIENT_STAGES.length : clientStage(p.pipelineStage, p.status))
 
+type ReadyGallery = { id: string; title: string; count: number; cover: string; project: string }
+
+/** Live galleries that belong to one of these projects: the photos a project delivered. Never breaks the home page. */
+async function projectGalleries(clientIds: string[], projects: ClientProject[]): Promise<ReadyGallery[]> {
+  try {
+    const byId = new Map(projects.map((p) => [p._id, p.title]))
+    return (await galleriesForClients(clientIds))
+      .filter((g) => g.projectId && byId.has(g.projectId) && !isExpired(g) && g.photos.length)
+      .map((g) => {
+        const cover = g.photos.find((x) => x._key === g.coverKey) ?? g.photos[0]
+        return { id: g._id, title: g.title, count: g.photos.length, cover: viewUrl(g, cover, 'thumb'), project: byId.get(g.projectId!)! }
+      })
+  } catch {
+    return []
+  }
+}
+
 /** Cover for the "Your libraries" tile: a photo from the newest open gallery. Never breaks the home page. */
 async function libraryCover(clientIds: string[]) {
   try {
@@ -50,7 +67,7 @@ export default async function Home({ searchParams }: Props) {
   }
 
   // Retainer clients (monthly content) get a card near the top; for some people it's the only thing here.
-  const [retainers, cover] = await Promise.all([retainerCardsFor(session), libraryCover(clients.map((c) => c._id))])
+  const [retainers, cover, ready] = await Promise.all([retainerCardsFor(session), libraryCover(clients.map((c) => c._id)), projectGalleries(clients.map((c) => c._id), projects)])
 
   if (!clients.length && !retainers.length) {
     return (
@@ -66,6 +83,8 @@ export default async function Home({ searchParams }: Props) {
   // Monthly retainer invoices, newest first, for clients without a retainer page (that page has its own Billing block).
   const withPage = new Set(retainers.map((r) => r.id))
   const billing = payments.filter((p) => p.kind === 'retainer' && !withPage.has(p.clientId)).reverse()
+  // Project invoices still to pay, shown up top so a finished project's balance isn't buried in the archive.
+  const owing = payments.filter((p) => p.kind !== 'retainer' && p.status === 'due')
 
   const sorted = [...projects].sort(byStart)
   const active = sorted.filter((p) => !isDone(p))
@@ -101,6 +120,31 @@ export default async function Home({ searchParams }: Props) {
       )}
 
       {retainers.length > 0 && <RetainerCards cards={retainers} />}
+
+      {ready.length > 0 && (
+        <section aria-labelledby="ready-h" className="p-home-sec">
+          <h2 id="ready-h" className="p-label">Your photos are ready</h2>
+          <ul className="proj-grid">
+            {ready.map((g) => (
+              <li key={g.id}>
+                <Link className="proj-card-p proj-card-lib" href={`/portal/galleries/${encodeURIComponent(g.id)}`}>
+                  <span className="proj-thumb" aria-hidden="true">
+                    {g.cover ? <img src={g.cover} alt="" loading="lazy" decoding="async" /> : <EmptyMark />}
+                  </span>
+                  <span className="proj-body">
+                    <span className="fd-kicker">{g.project}</span>
+                    <strong className="proj-title">{g.title}</strong>
+                    <span className="muted small">{g.count} photos</span>
+                    <span className="proj-next small">Download your photos here →</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {owing.length > 0 && <PaymentList id="balance" heading="Outstanding balance" payments={owing} back="/portal" note={payNote} />}
 
       {billing.length > 0 && <PaymentList id="billing" heading="Billing" payments={billing} back="/portal" note={payNote} />}
 

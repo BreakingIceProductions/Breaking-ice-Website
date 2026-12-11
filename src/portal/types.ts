@@ -338,4 +338,6 @@ export type PortalPayment = {
   /** The matching Zoho Books invoice. */
   zohoInvoiceId?: string
   zohoInvoiceNumber?: string
+  /** A Stripe payment link Josh already sent (card fee included). When set, the card button opens it instead of a new checkout; Josh marks it paid. */
+  payLink?: string
 }

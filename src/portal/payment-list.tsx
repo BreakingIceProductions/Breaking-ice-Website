@@ -113,11 +113,17 @@ export async function PaymentList({ payments, back, note, heading = 'Payments', 
                   ? `Card payments add a ${fee.pct}% processing fee (${cad(fee.fee)}${fee.gst ? ` + ${cad(fee.gst)} GST` : ''}), so the total is ${cad(p.total + fee.added)}. You pay on Stripe’s secure page.`
                   : 'You pay on Stripe’s secure page.'}
               </p>
-              <form action="/api/portal/pay" method="post">
-                <input type="hidden" name="payment" value={p._id} />
-                <input type="hidden" name="back" value={back} />
-                <button type="submit" name="how" value="card" className="btn btn-secondary">Pay {cad(p.total + fee.added)} by credit card<span className="sr-only"> for the {inline(p)}</span></button>
-              </form>
+              {p.payLink?.startsWith('https://') ? (
+                <a className="btn btn-primary" href={p.payLink} target="_blank" rel="noopener noreferrer">
+                  Pay your invoice now<span className="sr-only">: {cad(p.total + fee.added)} by credit card for the {inline(p)} (opens Stripe in a new tab)</span>
+                </a>
+              ) : (
+                <form action="/api/portal/pay" method="post">
+                  <input type="hidden" name="payment" value={p._id} />
+                  <input type="hidden" name="back" value={back} />
+                  <button type="submit" name="how" value="card" className="btn btn-secondary">Pay {cad(p.total + fee.added)} by credit card<span className="sr-only"> for the {inline(p)}</span></button>
+                </form>
+              )}
             </div>
           </div>
         )

@@ -1,4 +1,7 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { galleriesForClients } from '@/galleries/store'
+import { isExpired } from '@/galleries/types'
 import { Suspense } from 'react'
 import { requireAccess } from '@/portal/current'
 import { getPortalSettings, producerFor } from '@/portal/data'
@@ -24,10 +27,11 @@ export default async function PortalProject({ params, searchParams }: Props) {
   const { projects, session, clients, payments } = await requireAccess()
   const p = projects.find((x) => x.slug === slug)
   if (!p) notFound()
-  const [ps, toSign] = await Promise.all([
+  const [ps, toSign, gals] = await Promise.all([
     getPortalSettings(),
     // Only the client's own documents: people's releases never show in a portal.
     listRequests({ projectId: p._id, clientIds: clients.map((c) => c._id) }).then((l) => l.filter((r) => r.audience === 'client')).catch(() => []),
+    galleriesForClients(clients.map((c) => c._id)).then((l) => l.filter((g) => g.projectId === p._id && !isExpired(g))).catch(() => []),
   ])
   const me = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   const billing = billingStatus(p.billing)
@@ -55,6 +59,19 @@ export default async function PortalProject({ params, searchParams }: Props) {
 
       <div className="p-cards">
         <DocumentsToSign requests={toSign} />
+        {gals.length > 0 && (
+          <section className="p-card" aria-labelledby="photos-h">
+            <h2 id="photos-h" className="p-label">Your photos</h2>
+            <ul className="stack" style={{ gap: 'var(--space-2)', margin: 0, padding: 0, listStyle: 'none' }}>
+              {gals.map((g) => (
+                <li key={g._id}>
+                  <Link className="btn btn-primary btn-sm" href={`/portal/galleries/${encodeURIComponent(g._id)}`}>Download your photos: {g.title}</Link>
+                  <span className="muted small"> · {g.photos.length} photos</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {p.nextStep && (
           <section className="p-card" aria-labelledby="next-h">
             <h2 id="next-h" className="p-label">Next step</h2>
