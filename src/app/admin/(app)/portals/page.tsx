@@ -11,6 +11,8 @@ import { listProjects } from '@/admin/data'
 import { openPayments, portalsOverview, type PortalCard, type Waiting } from '@/admin/portals'
 import { signCounts } from '@/admin/sign-rows'
 import { listRequests } from '@/portal/sign-store'
+import { listGalleries } from '@/galleries/store'
+import { galleryClientIds } from '@/galleries/types'
 
 export const metadata = { title: 'Client portals' }
 
@@ -125,18 +127,21 @@ function Card({ c, side }: { c: PortalCard; side: Side }) {
 }
 
 type Done = ReturnType<typeof portalsOverview>['done'][number]
-type ClientPortal = { key: string; client: string; clientId?: string; projects: PortalCard[]; delivered: Done[]; portal?: string }
+type Gal = { id: string; title: string; count: number }
+type ClientPortal = { key: string; client: string; clientId?: string; projects: PortalCard[]; delivered: Done[]; galleries: Gal[]; portal?: string }
 
 /** Portals are per client: one card each, with their live projects and then what's been delivered. */
-function byClient(cards: PortalCard[], done: Done[] = []): ClientPortal[] {
+function byClient(cards: PortalCard[], done: Done[] = [], gals: (Gal & { clientId: string; client: string })[] = []): ClientPortal[] {
   const map = new Map<string, ClientPortal>()
   const get = (key: string, client: string, clientId?: string) => {
-    const g = map.get(key) ?? { key, client, clientId, projects: [], delivered: [], portal: clientId ? `/api/admin/view-as?client=${encodeURIComponent(clientId)}&next=%2Fportal` : undefined }
+    const g = map.get(key) ?? { key, client, clientId, projects: [], delivered: [], galleries: [], portal: clientId ? `/api/admin/view-as?client=${encodeURIComponent(clientId)}&next=%2Fportal` : undefined }
     map.set(key, g)
     return g
   }
   for (const c of cards) get(c.clientId ?? c.client, c.client, c.clientId).projects.push(c)
   for (const d of done) get(d.clientId ?? d.client, d.client, d.clientId).delivered.push(d)
+  // Live photo galleries: a client with galleries but no live project still has a portal to open.
+  for (const g of gals) get(g.clientId, g.client, g.clientId).galleries.push({ id: g.id, title: g.title, count: g.count })
   return [...map.values()]
 }
 
@@ -176,7 +181,19 @@ function ClientCard({ g, side }: { g: ClientPortal; side: Side }) {
           </ul>
         </div>
       )}
-      {g.portal && (g.projects.length > 0 || g.delivered.some((d) => d.inPortal)) && (
+      {g.galleries.length > 0 && (
+        <div className="sd-cp-projects">
+          <h4 className="a-client">Photo galleries</h4>
+          <ul className="sd-cp-plist sd-cp-done">
+            {g.galleries.map((x) => (
+              <li key={x.id}>
+                <Link className="a-strong-link sd-cp-ptitle" href={`/admin/galleries/${encodeURIComponent(x.id)}`}>{x.title}</Link> <span className="muted small">· {plural(x.count, 'photo')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {g.portal && (g.projects.length > 0 || g.galleries.length > 0 || g.delivered.some((d) => d.inPortal)) && (
         <p className="cp-foot">
           <a className="text-link" href={g.portal} target="_blank" rel="noopener noreferrer">
             Open portal →<span className="sr-only"> as {g.client} sees it (opens in a new tab)</span>
@@ -188,8 +205,8 @@ function ClientCard({ g, side }: { g: ClientPortal; side: Side }) {
 }
 
 /** Every client with a portal, the ones with something on this side first. */
-function ClientGrid({ cards, side }: { cards: PortalCard[]; side: Side }) {
-  const groups = byClient(cards)
+function ClientGrid({ cards, side, gals }: { cards: PortalCard[]; side: Side; gals: Parameters<typeof byClient>[2] }) {
+  const groups = byClient(cards, [], gals)
   const has = (g: ClientPortal) => g.projects.some((c) => (side === 'us' ? c.onYou.some((w) => !SETUP[w.key]) : c.onClient.length > 0))
   const sorted = [...groups.filter(has), ...groups.filter((g) => !has(g) && g.projects.length), ...groups.filter((g) => !g.projects.length)]
   return <ul className="cp-grid sd-pgrid">{sorted.map((g) => <ClientCard key={g.key} g={g} side={side} />)}</ul>
@@ -223,10 +240,14 @@ export default async function Portals({ searchParams }: Props) {
   await requireAdmin()
   const sp = await searchParams
   const asked = Array.isArray(sp.waiting) ? sp.waiting[0] : sp.waiting
-  const [projects, payments, signRequests] = await Promise.all([listProjects(), openPayments(), listRequests().catch(() => [])])
+  const [projects, payments, signRequests, galleries] = await Promise.all([listProjects(), openPayments(), listRequests().catch(() => []), listGalleries().catch(() => [])])
   const { live, quotes, done, tiles: t } = portalsOverview(projects, payments)
   const docs = signCounts(signRequests)
-  const liveClients = byClient(live).length
+  // Live galleries, one entry per tagged client, so gallery-only portals (no live project) are listed too.
+  const gals = galleries
+    .filter((g) => g.status === 'live' && !g.sample)
+    .flatMap((g) => galleryClientIds(g).map((clientId, i) => ({ id: g._id, title: g.title, count: g.count, clientId, client: g.clientNames?.[i] ?? (i === 0 ? g.clientName : undefined) ?? 'Client' })))
+  const liveClients = byClient(live, [], gals).length
   // Which side to show: the one asked for, or "us" when anything is waiting on us, else "them".
   const anyOnUs = [...live, ...quotes].some((c) => c.onYou.some((w) => !SETUP[w.key]))
   const side: Side = asked === 'us' || asked === 'them' ? asked : anyOnUs ? 'us' : 'them'
@@ -254,8 +275,8 @@ export default async function Portals({ searchParams }: Props) {
           </nav>
         </div>
         <div className="stack ap-gap-4 a-pending-body">
-        {live.length ? (
-          <ClientGrid cards={live} side={side} />
+        {live.length || gals.length ? (
+          <ClientGrid cards={live} side={side} gals={gals} />
         ) : (
           <div className="p-card">
             <p className="a-empty"><strong>No live portals yet.</strong></p>
