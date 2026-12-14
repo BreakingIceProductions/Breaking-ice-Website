@@ -1,7 +1,8 @@
 import '../../../../css/admin-pages.css'
 import '../../../../css/admin-simple-b.css'
-import { notFound } from 'next/navigation'
-import { requireAdmin } from '@/admin/auth'
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { crewCan, requireAdmin } from '@/admin/auth'
 import { adminSampleMode } from '@/admin/config'
 import { Breadcrumb } from '@/admin/ui/breadcrumb'
 import { listClients, listProjects } from '@/admin/data'
@@ -22,17 +23,22 @@ import { SITE_URL } from '@/lib/site'
 import '@/galleries/galleries-admin.css'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin()
+  const admin = await requireAdmin({ crew: true })
   const { id } = await params
-  return { title: (await getGallery(id))?.title ?? 'Gallery' }
+  const g = await getGallery(id)
+  return { title: g && crewCan(admin, g.projectId) ? g.title : 'Gallery' }
 }
 
 /** One gallery from the back office: upload, organise, share, and see what the client picked. */
 export default async function GalleryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const admin = await requireAdmin()
+  const admin = await requireAdmin({ crew: true })
   const g = await getGallery(id)
   if (!g) notFound()
+  if (admin.contractor) {
+    if (!crewCan(admin, g.projectId)) redirect('/admin/crew')
+    return <CrewGallery g={g} />
+  }
   const [favs, visits, clients, projects] = await Promise.all([listFavourites(g._id), listVisits(g._id), listClients().catch(() => []), listProjects().catch(() => [])])
   const ro = Boolean(admin.viewOnly)
 
@@ -109,6 +115,38 @@ export default async function GalleryPage({ params }: { params: Promise<{ id: st
         <Favourites favs={favs} photos={photos} />
         <Activity visits={visits} photos={photos} sets={g.sets} />
       </div>
+    </div>
+  )
+}
+
+/**
+ * A contractor's view of a gallery on one of their projects: upload, sort into sets, reorder, pick the
+ * cover. Never remove photos. No sharing, publishing, expiry, client details, visits or favourites.
+ */
+function CrewGallery({ g }: { g: NonNullable<Awaited<ReturnType<typeof getGallery>>> }) {
+  const firstSet = g.sets[0]?._key ?? ''
+  const photos: AdminPhoto[] = g.photos.map((p) => ({ key: p._key, set: p.set && g.sets.some((s) => s._key === p.set) ? p.set : firstSet, name: p.name, thumb: viewUrl(g, p, 'thumb'), w: p.w, h: p.h, favs: 0 }))
+  const counts: Record<string, number> = {}
+  for (const p of photos) counts[p.set] = (counts[p.set] ?? 0) + 1
+  const bytes = g.photos.reduce((n, p) => n + p.size, 0)
+  return (
+    <div className="a-page ga-page ga-page-one">
+      <Breadcrumb trail={[{ label: 'My projects', href: '/admin/crew' }]} />
+      <header className="a-head">
+        <div className="stack ap-gap-2 ap-minw0">
+          <h1 className="a-h1">{g.title}</h1>
+          <p className="muted m0">{[g.projectTitle, `${g.photos.length} ${g.photos.length === 1 ? 'photo' : 'photos'}`, formatBytes(bytes)].filter(Boolean).join(' · ')}</p>
+        </div>
+        <div className="pj-head-side">
+          <Link className="text-link" href={`/admin/galleries/${encodeURIComponent(g._id)}/preview`} target="_blank">Preview<span className="sr-only"> (opens in a new tab)</span></Link>
+        </div>
+      </header>
+      <p className="small muted m0">Josh shares the gallery with the client when it’s ready.</p>
+      <div className="ga-main">
+        <Uploader id={g._id} sets={g.sets} sample={Boolean(g.sample)} ro={false} startOpen={!g.photos.length} />
+        <PhotoGrid id={g._id} sets={g.sets} photos={photos} coverKey={g.coverKey} ro={false} canRemove={false} />
+      </div>
+      <SetsPanel id={g._id} sets={g.sets} counts={counts} ro={false} />
     </div>
   )
 }

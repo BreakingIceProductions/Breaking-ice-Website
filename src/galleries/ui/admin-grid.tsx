@@ -17,7 +17,7 @@ export type AdminPhoto = { key: string; set: string; name: string; thumb: string
 const shown = (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.classList.remove('is-loading')
 const fadeIn = (img: HTMLImageElement | null) => { if (img?.complete) img.classList.remove('is-loading') }
 
-export function PhotoGrid({ id, sets, photos, coverKey, ro }: { id: string; sets: GallerySet[]; photos: AdminPhoto[]; coverKey?: string; ro: boolean }) {
+export function PhotoGrid({ id, sets, photos, coverKey, ro, canRemove = true }: { id: string; sets: GallerySet[]; photos: AdminPhoto[]; coverKey?: string; ro: boolean; /** False for contractors: they can't delete photos. */ canRemove?: boolean }) {
   const router = useRouter()
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [target, setTarget] = useState('')
@@ -112,7 +112,7 @@ export function PhotoGrid({ id, sets, photos, coverKey, ro }: { id: string; sets
     <section className="ga-grid-wrap" aria-labelledby="ga-grid-h">
       <div className="a-card-head">
         <h2 id="ga-grid-h" className="a-h2 a-h2-lg">Photos ({photos.length})</h2>
-        {!ro && <HelpTip label="selecting photos">Click a photo to select it, shift-click to select a run. Then move, make cover or remove.</HelpTip>}
+        {!ro && <HelpTip label="selecting photos">Click a photo to select it, shift-click to select a run. Then move, make cover{canRemove ? ' or remove' : ''}.</HelpTip>}
       </div>
       {bySet.map(({ set, photos: list }) => (
         <div key={set._key} className="ga-set-block">
@@ -159,7 +159,7 @@ export function PhotoGrid({ id, sets, photos, coverKey, ro }: { id: string; sets
             <button type="button" className="btn btn-secondary btn-sm" onClick={moveSel} disabled={busy}>Move</button>
           </span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => run({ action: 'update', coverKey: selected[0] }, 'Cover changed.', true, coverKey && coverKey !== selected[0] ? [{ action: 'update', coverKey }] : undefined)} disabled={busy || n !== 1} title={n === 1 ? undefined : 'Select one photo'}>Make cover</button>
-          <button type="button" className="btn btn-secondary btn-sm ga-danger-btn" onClick={removeSel} disabled={busy}>Remove</button>
+          {canRemove && <button type="button" className="btn btn-secondary btn-sm ga-danger-btn" onClick={removeSel} disabled={busy}>Remove</button>}
           <button type="button" className="linklike" onClick={() => setSel(new Set())}>Clear</button>
         </div>
       )}

@@ -12,7 +12,8 @@ type Props = { params: Promise<{ id: string }> }
 
 /** The gallery exactly as a client sees it (no hearts, nothing recorded), for checking before sending. */
 export default async function GalleryPreview({ params }: Props) {
-  await requireAdmin()
+  // Contractors too, for galleries of their own projects (resolveGallery checks that).
+  await requireAdmin({ crew: true })
   const { id } = await params
   const r = await resolveGallery('admin', decodeURIComponent(id))
   if (isDenied(r)) notFound()

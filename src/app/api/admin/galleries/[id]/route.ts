@@ -1,4 +1,5 @@
-import { adminFromRequest } from '@/admin/auth'
+import { addLog } from '@/admin/data'
+import { adminFromRequest, crewCan, logCrew } from '@/admin/auth'
 import { day, docId, KEY_RE, keyList, str } from '@/galleries/admin-input'
 import { removePhotoFiles } from '@/galleries/files'
 import { deleteGallery, getGallery, movePhotos, newKey, newSlug, removePhotos, reorderPhotos, setPassword, setSets, updateGallery, type GalleryPatch } from '@/galleries/store'
@@ -20,6 +21,10 @@ export const runtime = 'nodejs'
 
 const bad = (error = 'invalid') => json({ ok: false, error }, 400)
 
+/** What a contractor may do to a gallery on their project (plus an update that only sets the cover). */
+// Never 'remove-photos': contractors don't delete anything.
+const CREW_ACTIONS = ['sets', 'move', 'reorder']
+
 /** Removes files a few photos at a time, so a 1000-photo gallery doesn't open 3000 requests at once. */
 async function removeFiles(g: Gallery, photos: GalleryPhoto[]) {
   if (g.sample) return
@@ -31,12 +36,20 @@ const setOf = (g: Gallery, p: GalleryPhoto) => p.set || g.sets[0]?._key
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const admin = await adminFromRequest(req)
+  const admin = await adminFromRequest(req, { crew: true })
   if (!admin) return json({ ok: false, error: 'signed-out' }, 401)
   const body = await req.json().catch(() => ({}))
   const g = await getGallery(id)
-  if (!g) return json({ ok: false, error: 'not-found' }, 404)
+  // A contractor's gallery must belong to one of their projects; anything else looks missing.
+  if (!g || !crewCan(admin, g.projectId)) return json({ ok: false, error: 'not-found' }, 404)
   const action = String(body.action ?? '')
+  if (admin.contractor) {
+    // Organising only: sets, moving, ordering and the cover. Never removing photos, sharing, publishing, expiry or deleting the gallery.
+    const coverOnly = action === 'update' && Object.keys(body).every((k) => k === 'action' || k === 'coverKey') && 'coverKey' in body
+    if (!CREW_ACTIONS.includes(action) && !coverOnly) return json({ ok: false, error: 'not-allowed' }, 403)
+    logCrew(admin, `gallery ${g._id} ${action}`)
+    if (g.projectId && action !== 'reorder') await addLog(g.projectId, `${admin.contractor.name || admin.email} (crew) changed gallery ${g.title}: ${action}`, 'office')
+  }
 
   if (action === 'update') {
     const patch: GalleryPatch = {}

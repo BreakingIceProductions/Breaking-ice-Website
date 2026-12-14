@@ -7,7 +7,7 @@ import { LINK_MINUTES, portalEnv } from '@/portal/config'
 import { countSignInAttempt } from '@/portal/data'
 import { sameOrigin } from '@/portal/http'
 import { adminSampleMode } from './config'
-import { accessOf } from './guests'
+import { accessDetail, accessOf } from './guests'
 
 /**
  * Back-office sign-in: the same email link + 6-digit code as the client portal,
@@ -15,6 +15,9 @@ import { accessOf } from './guests'
  * get anything. A portal session can never open /admin, and the other way round.
  * Addresses in ADMIN_VIEWERS, and guests added in Settings until their end date, can sign in and look,
  * but every change is refused (see adminFromRequest).
+ * Contractors (crew guests) are refused everywhere by default: getAdminSession, requireAdmin and
+ * adminFromRequest only let them through when the caller passes { crew: true }, and that caller then
+ * checks the project, gallery or version is one of theirs (crewCan).
  */
 
 const SESSION = 'bi_admin'
@@ -92,7 +95,16 @@ export async function startAdminSession(email: string) {
   ;(await cookies()).set(SESSION, jwt, cookieOpts(SESSION_DAYS * 86_400))
 }
 
-export async function getAdminSession(): Promise<{ email: string; sample?: boolean; viewOnly?: boolean } | null> {
+export type AdminSession = {
+  email: string
+  sample?: boolean
+  viewOnly?: boolean
+  /** A crew guest: only these projects, and only where a page or route opts in with { crew: true }. */
+  contractor?: { projectIds: string[]; name?: string }
+}
+type CrewOpt = { /** Let a contractor through too. The caller must then check crewCan(). */ crew?: boolean }
+
+async function readSession(): Promise<AdminSession | null> {
   if (adminSampleMode()) return { email: 'josh@breakingiceproductions.com', sample: true }
   if (!portalEnv.secret) return null
   const raw = (await cookies()).get(SESSION)?.value
@@ -101,11 +113,31 @@ export async function getAdminSession(): Promise<{ email: string; sample?: boole
     const { payload } = await jwtVerify(raw, key())
     if (payload.p !== 'admin' || typeof payload.e !== 'string') return null
     // Checked on every request, so removing an address (or a guest's time running out) locks it out at once.
-    const access = await accessOf(payload.e)
-    return access ? { email: payload.e, ...(access === 'viewer' && { viewOnly: true }) } : null
+    const a = await accessDetail(payload.e)
+    if (!a) return null
+    if (a.access === 'contractor') return { email: payload.e, contractor: { projectIds: a.projectIds, ...(a.name && { name: a.name }) } }
+    return { email: payload.e, ...(a.access === 'viewer' && { viewOnly: true }) }
   } catch {
     return null
   }
+}
+
+/** The signed-in back-office user. A contractor counts only with { crew: true }; everywhere else they are signed out. */
+export async function getAdminSession(opts: CrewOpt = {}): Promise<AdminSession | null> {
+  const s = await readSession()
+  if (s?.contractor && !opts.crew) return null
+  return s
+}
+
+/** True when this session may work on the project: anyone but a contractor, or a contractor it's assigned to. */
+export function crewCan(s: AdminSession, projectId: string | undefined | null) {
+  if (!s.contractor) return true
+  return Boolean(projectId) && s.contractor.projectIds.includes(String(projectId))
+}
+
+/** One line in the server log for every change a contractor makes. */
+export function logCrew(s: AdminSession, what: string) {
+  if (s.contractor) console.log(`[admin] contractor ${s.email} ${what}`)
 }
 
 export async function endAdminSession() {
@@ -114,10 +146,14 @@ export async function endAdminSession() {
   jar.delete(PENDING)
 }
 
-/** For pages: the signed-in admin, or off to the sign-in page. */
-export async function requireAdmin() {
-  const s = await getAdminSession()
+/**
+ * For pages: the signed-in admin, or off to the sign-in page. A contractor is sent to their crew
+ * page unless the page opts in with { crew: true } (and then checks crewCan itself).
+ */
+export async function requireAdmin(opts: CrewOpt = {}) {
+  const s = await readSession()
   if (!s) redirect('/admin/sign-in')
+  if (s.contractor && !opts.crew) redirect('/admin/crew')
   return s
 }
 
@@ -125,11 +161,13 @@ export async function requireAdmin() {
  * For API routes: signed in, and the request provably comes from our own pages.
  * Stricter than the portal: an Origin header (or Sec-Fetch-Site: same-origin) is required.
  * View-only sessions get reads (GET) only, so they can't change data, email clients or open a client's portal.
+ * Contractors get nothing at all unless the route passes { crew: true }.
  */
-export async function adminFromRequest(req: Request) {
+export async function adminFromRequest(req: Request, opts: CrewOpt = {}) {
   const fromUs = req.headers.get('sec-fetch-site') === 'same-origin' || (Boolean(req.headers.get('origin')) && sameOrigin(req))
   if (!fromUs) return null
-  const s = await getAdminSession()
+  // Contractors get null unless the route opts in with { crew: true }; such a route checks crewCan itself.
+  const s = await getAdminSession(opts)
   if (s?.viewOnly && req.method !== 'GET' && req.method !== 'HEAD') return null
   return s
 }

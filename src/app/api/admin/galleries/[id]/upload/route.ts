@@ -1,4 +1,5 @@
-import { adminFromRequest } from '@/admin/auth'
+import { adminFromRequest, crewCan, logCrew } from '@/admin/auth'
+import { addLog } from '@/admin/data'
 import { KEY_RE, str } from '@/galleries/admin-input'
 import { checkOriginal, driveOriginalsReady, setFolder, startOriginal } from '@/galleries/drive'
 import { localFiles, storedSize, uploadUrl } from '@/galleries/files'
@@ -39,12 +40,18 @@ async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Prom
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const admin = await adminFromRequest(req)
+  const admin = await adminFromRequest(req, { crew: true })
   if (!admin) return json({ ok: false, error: 'signed-out' }, 401)
   if (!localFiles() && !r2Ready()) return json({ ok: false, error: 'not-configured' }, 503)
   const body = await req.json().catch(() => ({}))
   const g = await getGallery(id)
-  if (!g) return json({ ok: false, error: 'not-found' }, 404)
+  // Contractors upload only to galleries of their own projects.
+  if (!g || !crewCan(admin, g.projectId)) return json({ ok: false, error: 'not-found' }, 404)
+  if (admin.contractor && body.action === 'register') {
+    const n = Array.isArray(body.photos) ? body.photos.length : 0
+    logCrew(admin, `uploaded ${n} photos to gallery ${g._id}`)
+    if (g.projectId) await addLog(g.projectId, `${admin.contractor.name || admin.email} (crew) uploaded ${n} ${n === 1 ? 'photo' : 'photos'} to ${g.title}`, 'office')
+  }
   // The made-up sample shoot shows pictures from /public, so new uploads to it would never appear.
   if (g.sample) return json({ ok: false, error: 'sample' }, 400)
   const toDrive = g.originals === 'drive'

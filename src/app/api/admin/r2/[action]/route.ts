@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { adminFromRequest } from '@/admin/auth'
+import { adminFromRequest, crewCan, logCrew } from '@/admin/auth'
 import { addLog, addVersion, getProject, moveVersionToR2 } from '@/admin/data'
 import { addActivity } from '@/portal/data'
 import { json } from '@/portal/http'
@@ -22,6 +22,8 @@ export const runtime = 'nodejs'
  * With replaceKey, start and complete swap the file of an existing video version instead (same
  * key, same version number): it moves into the review room and nothing is emailed.
  * Sample mode answers without touching the network.
+ * Contractors may upload new review versions to their own projects only: never sent to the client
+ * (send is forced off), never a delivery (no Final, no Vimeo), never a replacement.
  */
 
 const MB = 1024 * 1024
@@ -31,12 +33,19 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 
 
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params
-  const admin = await adminFromRequest(req)
+  const admin = await adminFromRequest(req, { crew: true })
   if (!admin) return json({ ok: false, error: 'signed-out' }, 401)
   const body = await req.json().catch(() => ({}))
   if (!admin.sample && !r2Ready()) return json({ ok: false, error: 'not-configured' }, 503)
 
   const projectId = String(body.projectId ?? '')
+  // The object key is tied to projectId below, so checking the project covers every action.
+  if (!crewCan(admin, projectId)) return json({ ok: false }, 404)
+  if (admin.contractor) {
+    if (body.replaceKey || body.delivery === true) return json({ ok: false, error: 'not-allowed' }, 403)
+    body.send = false
+    body.delivery = false
+  }
   const objectKey = String(body.objectKey ?? '')
   const uploadId = String(body.uploadId ?? '')
   // An object key always sits under this project's folder, so one project's upload can't touch another's.
@@ -152,6 +161,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
           : { playable: false }),
       },
     })
+    if (admin.contractor) {
+      // Not sent, so nothing for the client's activity list: a note in the office log for Josh instead.
+      logCrew(admin, `uploaded ${entry?.title ?? title} v${entry?.version ?? '?'} to ${p._id}`)
+      if (entry) await addLog(p._id, `${admin.contractor.name || admin.email} (crew) uploaded ${entry.title}: Version ${entry.version}, not sent yet`, 'office')
+      return json({ ok: true, key: entry?._key })
+    }
     // Same as adding a Vimeo link: the scheduler's 10-minute hold and "new version" email take it from here.
     if (entry) await addActivity(p._id, `${entry.title}: ${delivery ? 'final file' : `Version ${entry.version}`} ${send ? (delivery ? 'sent' : 'sent for review') : 'added'}`, 'version')
     if (!delivery || !entry) return json({ ok: true, key: entry?._key })

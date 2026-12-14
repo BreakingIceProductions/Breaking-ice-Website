@@ -1,7 +1,7 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
-import { adminFromRequest, getAdminSession } from '@/admin/auth'
+import { adminFromRequest, crewCan, getAdminSession } from '@/admin/auth'
 import { getSession } from '@/portal/auth'
 import { sessionSecret } from '@/portal/config'
 import { getAccess } from '@/portal/data'
@@ -86,10 +86,11 @@ export async function resolveGallery(via: unknown, ref: unknown, req?: Request):
   if (typeof ref !== 'string' || !ref) return { denied: 'not-found' }
 
   if (via === 'admin') {
-    const admin = req ? await adminFromRequest(req) : await getAdminSession()
+    // A contractor sees (and downloads from) only the galleries of their own projects.
+    const admin = req ? await adminFromRequest(req, { crew: true }) : await getAdminSession({ crew: true })
     if (!admin) return { denied: 'not-found' }
     const gallery = await getGallery(ref)
-    if (!gallery) return { denied: 'not-found' }
+    if (!gallery || !crewCan(admin, gallery.projectId)) return { denied: 'not-found' }
     return { gallery, via, ref, org: gallery.clientName, viewer: { kind: 'admin', name: firstName(admin.email), email: admin.email, canFavourite: false }, who: null, readOnly: true }
   }
 

@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { adminFromRequest } from '@/admin/auth'
+import { adminFromRequest, crewCan } from '@/admin/auth'
 import { getProject } from '@/admin/data'
 import { SITE_URL } from '@/lib/site'
 import { portalEnv, portalReady } from './config'
@@ -99,13 +99,14 @@ export type ReviewParams = { via?: unknown; project?: unknown; key?: unknown; to
 export async function resolveReview(req: Request, p: ReviewParams): Promise<{ viewer: Viewer; target: ReviewTarget } | null> {
   const key = typeof p.key === 'string' ? p.key : ''
   if (p.via === 'admin') {
-    const admin = await adminFromRequest(req)
-    if (!admin || typeof p.project !== 'string') return null
+    // A contractor may watch and read the notes on their own projects only, and never comments.
+    const admin = await adminFromRequest(req, { crew: true })
+    if (!admin || typeof p.project !== 'string' || !crewCan(admin, p.project)) return null
     const proj = await getProject(p.project)
     const d = proj?.deliverables.find((x) => x._key === key)
     if (!proj || !d) return null
     return {
-      viewer: { kind: 'admin', name: firstName(admin.email), email: admin.email, canComment: !admin.viewOnly, canDecide: false, who: `admin:${admin.email}` },
+      viewer: { kind: 'admin', name: firstName(admin.email), email: admin.email, canComment: !admin.viewOnly && !admin.contractor, canDecide: false, who: `admin:${admin.email}` },
       target: { projectId: proj._id, slug: proj.slug, projectTitle: proj.title, org: proj.client.organizationName, d, all: proj.deliverables, sample: Boolean(admin.sample) || isSampleProject(proj._id) },
     }
   }

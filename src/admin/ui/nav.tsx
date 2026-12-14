@@ -162,3 +162,30 @@ export function AdminNav({ needs: initial = 0, id = 'a-nav' }: { needs?: number;
     </div>
   )
 }
+
+/** The contractor's menu: their projects and their shoot days, nothing else. */
+export function CrewNav({ id = 'a-crew-nav' }: { id?: string }) {
+  const path = usePathname()
+  const rail = useSideCollapsed()
+  const items: Item[] = [
+    { href: '/admin/crew', label: 'My projects', icon: 'projects', on: path === '/admin/crew' || path.startsWith('/admin/review') || path.startsWith('/admin/galleries') },
+    { href: '/admin/crew/calendar', label: 'Shoot days', icon: 'calendar', on: path.startsWith('/admin/crew/calendar') },
+  ]
+  return (
+    <div className="a-nav">
+      <div className="a-nav-group">
+        <ul aria-label="Crew" id={id}>
+          {items.map((i) => (
+            <li key={i.href}>
+              <Link href={i.href} aria-current={i.on ? 'page' : undefined} title={rail ? i.label : undefined}>
+                <Icon name={i.icon} />
+                <span className="a-nav-text">{i.label}</span>
+                <Pending />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}

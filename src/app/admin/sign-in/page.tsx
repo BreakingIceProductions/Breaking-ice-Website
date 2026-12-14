@@ -11,7 +11,7 @@ type Props = { searchParams: Promise<Record<string, string | undefined>> }
 
 export default async function AdminSignIn({ searchParams }: Props) {
   const sp = await searchParams
-  if (await getAdminSession()) redirect('/admin')
+  if (await getAdminSession({ crew: true })) redirect('/admin')
   const pending = await adminPendingEmail()
   return (
     <main id="main" className="a-signin">

@@ -1,26 +1,38 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { BackButton } from '@/admin/ui/back-button'
 import { Logo, Mark } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { requireAdmin } from '@/admin/auth'
+import { requireAdmin, type AdminSession } from '@/admin/auth'
+import { crewPathOk } from '@/admin/crew'
 import { loadMoney } from '@/admin/money-data'
 import { needsYouCount } from '@/admin/needs-you'
 import { isSalesStage, leadColumnTitle, pageHref, prospectIds } from '@/admin/lead'
 import { getPeople } from '@/admin/people'
 import { FeedbackProvider } from '@/admin/ui/confirm'
 import { AdminSearch, SearchButton, type SearchItem } from '@/admin/ui/search'
-import { AdminNav } from '@/admin/ui/nav'
+import { AdminNav, CrewNav } from '@/admin/ui/nav'
 import { PhoneMenu } from '@/admin/ui/phone-menu'
 import { SIDE_KEY, SideShell, SideToggle } from '@/admin/ui/side-toggle'
 
 export const dynamic = 'force-dynamic'
 
+const signOut = (
+  <form action="/api/admin/sign-out" method="post">
+    <button type="submit" className="a-signout" title="Sign out">
+      <svg className="a-signout-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
+      <span className="a-signout-text">Sign out</span>
+    </button>
+  </form>
+)
+
 export default async function AdminApp({ children }: { children: React.ReactNode }) {
-  const admin = await requireAdmin()
+  const admin = await requireAdmin({ crew: true })
   // Collapsed sidebar is remembered in a cookie so the server renders the right width on first paint.
   const collapsed = (await cookies()).get(SIDE_KEY)?.value === 'collapsed'
+  if (admin.contractor) return <CrewShell admin={admin} collapsed={collapsed}>{children}</CrewShell>
   // The same load as Today, so the nav badge counts exactly what Today's "Needs you" list shows.
   const [money, people] = await Promise.all([loadMoney().catch(() => ({ projects: [], payments: [], goals: {} })), getPeople().catch(() => null)])
   const projects = money.projects
@@ -49,14 +61,6 @@ export default async function AdminApp({ children }: { children: React.ReactNode
     ...(people?.people ?? []).map((p) => ({ group: 'People' as const, label: p.name, sub: [p.company, p.role, ...(p.tags ?? [])].filter(Boolean).join(' · ') || 'Contact', href: `/admin/contacts?person=${encodeURIComponent(`p:${p._key}`)}` })),
   ]
   const needs = needsYouCount(money.projects, money.payments, money.goals)
-  const signOut = (
-    <form action="/api/admin/sign-out" method="post">
-      <button type="submit" className="a-signout" title="Sign out">
-        <svg className="a-signout-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
-        <span className="a-signout-text">Sign out</span>
-      </button>
-    </form>
-  )
   return (
     <SideShell initial={collapsed}>
       <FeedbackProvider>
@@ -99,6 +103,53 @@ export default async function AdminApp({ children }: { children: React.ReactNode
           {admin.viewOnly && (
             <p className="a-sample" role="status">View only: you can look around, but changes, emails and payments are switched off.</p>
           )}
+          {children}
+        </main>
+      </FeedbackProvider>
+    </SideShell>
+  )
+}
+
+/**
+ * A contractor's slim shell: their projects and shoot days, no search, no money, no people.
+ * Any page outside theirs goes to /admin/crew (each crew page checks again, since the layout
+ * isn't run again on every in-app navigation).
+ */
+async function CrewShell({ admin, collapsed, children }: { admin: AdminSession; collapsed: boolean; children: React.ReactNode }) {
+  const path = (await headers()).get('x-bi-path') ?? ''
+  if (path && !(await crewPathOk(admin, path))) redirect('/admin/crew')
+  return (
+    <SideShell initial={collapsed}>
+      <FeedbackProvider>
+        <a href="#main" className="skip">Skip to content</a>
+        <header className="a-top">
+          <Link href="/admin/crew" className="a-logo" aria-label="My projects">
+            <Logo tone="dark" height={24} />
+          </Link>
+          <PhoneMenu foot={<><ThemeToggle />{signOut}</>}>
+            <nav aria-label="Crew">
+              <CrewNav id="a-sheet-crew" />
+            </nav>
+          </PhoneMenu>
+        </header>
+        <nav className="a-side" id="a-side" aria-label="Crew">
+          <div className="a-side-head">
+            <Link href="/admin/crew" className="a-logo" aria-label="My projects" title="My projects">
+              <Logo tone="dark" height={28} className="a-logo-full" />
+              <Mark size={26} left="var(--copper)" right="var(--warm-white)" className="a-logo-mark" />
+            </Link>
+            <SideToggle />
+          </div>
+          <CrewNav />
+          <div className="a-side-foot">
+            <div className="a-side-tools">
+              <ThemeToggle />
+              {signOut}
+            </div>
+          </div>
+        </nav>
+        <main id="main" className="a-main">
+          <Suspense fallback={null}><BackButton /></Suspense>
           {children}
         </main>
       </FeedbackProvider>
