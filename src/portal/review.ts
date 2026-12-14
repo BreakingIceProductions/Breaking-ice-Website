@@ -41,6 +41,8 @@ export type Viewer = {
   /** Hash of the guest's random browser id, so they can edit their own notes. */
   guestKey?: string
   canComment: boolean
+  /** Mark notes done or open again without commenting: contractors on the project. */
+  canMarkDone?: boolean
   /** Approve / Request changes: portal contacts only. */
   canDecide: boolean
   /** Rate-limit key. */
@@ -106,7 +108,7 @@ export async function resolveReview(req: Request, p: ReviewParams): Promise<{ vi
     const d = proj?.deliverables.find((x) => x._key === key)
     if (!proj || !d) return null
     return {
-      viewer: { kind: 'admin', name: firstName(admin.email), email: admin.email, canComment: !admin.viewOnly && !admin.contractor, canDecide: false, who: `admin:${admin.email}` },
+      viewer: { kind: 'admin', name: firstName(admin.email), email: admin.email, canComment: !admin.viewOnly && !admin.contractor, ...(admin.contractor && { canMarkDone: true }), canDecide: false, who: `admin:${admin.email}` },
       target: { projectId: proj._id, slug: proj.slug, projectTitle: proj.title, org: proj.client.organizationName, d, all: proj.deliverables, sample: Boolean(admin.sample) || isSampleProject(proj._id) },
     }
   }
@@ -311,7 +313,9 @@ async function loadOne(target: ReviewTarget, id: string) {
 }
 
 export async function editComment(target: ReviewTarget, v: Viewer, id: string, change: { text?: unknown; done?: unknown }): Promise<Result<true>> {
-  if (!v.canComment) return { ok: false, status: 403, error: 'view-only' }
+  // Contractors may only tick notes done (or open again): no text edits.
+  const doneOnly = Boolean(v.canMarkDone) && change.text === undefined && typeof change.done === 'boolean'
+  if (!v.canComment && !doneOnly) return { ok: false, status: 403, error: 'view-only' }
   if (target.sample) return { ok: true, value: true }
   const c = await loadOne(target, id)
   if (!c) return { ok: false, status: 404, error: 'gone' }

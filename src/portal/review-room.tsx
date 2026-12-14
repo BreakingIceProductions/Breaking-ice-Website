@@ -32,6 +32,8 @@ type Props = {
   canDecide?: boolean
   /** Watching only (view-only back office, or the back office viewing as the client). */
   readOnly?: boolean
+  /** With readOnly: may still mark notes resolved (contractors). */
+  canMarkDone?: boolean
   /** Guests: the name they gave and their random browser id. */
   guest?: { name: string; id: string }
   /** Shown above the comments, e.g. the note to the client. */
@@ -926,7 +928,7 @@ export function ReviewRoom(props: Props) {
                           replies={repliesOf(c._id)}
                           selected={c._id === selected}
                           canWrite={canWrite}
-                          canDone={canWrite && (via !== 'share' || Boolean(c.mine))}
+                          canDone={(canWrite && (via !== 'share' || Boolean(c.mine))) || Boolean(props.canMarkDone)}
                           isAdmin={via === 'admin'}
                           onGo={() => goTo(c)}
                           onDone={(d) => markDone(c, d)}
@@ -1020,7 +1022,7 @@ export function ReviewRoom(props: Props) {
                     </div>
                   </form>
                 )}
-                {props.readOnly && <p className="rr-muted rr-readonly">You’re watching only, so commenting is switched off here.</p>}
+                {props.readOnly && <p className="rr-muted rr-readonly">{props.canMarkDone ? 'You can mark notes resolved here. Replies come from Josh.' : 'You’re watching only, so commenting is switched off here.'}</p>}
               </div>
 
               <div className="rr-panel rr-panel-details" role="tabpanel" id={`rr-panel-details-${deliverableKey}`} aria-labelledby={`rr-tab-details-${deliverableKey}`} hidden={tab !== 'details'}>

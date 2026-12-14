@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props) {
 /**
  * The owner's side of the review room: every comment, replies, mark done, and the guest link.
  * A contractor on the project sees the cut and the client's notes and can upload the next version;
- * no share link, no emails, no replies, nothing about the client's account.
+ * they can mark notes resolved, but no share link, no emails, no replies, nothing about the client's account.
  */
 export default async function AdminReview({ params }: Props) {
   const admin = await requireAdmin({ crew: true })
@@ -63,6 +63,7 @@ export default async function AdminReview({ params }: Props) {
             duration={d.durationSec}
             status={d.status}
             readOnly
+            canMarkDone
             note={d.notes}
             crumbs={[p.client.organizationName, p.title]}
             backHref="/admin/crew"
