@@ -1,6 +1,7 @@
 import { isDenied, resolveGallery, statsWho, zipSelection } from '@/galleries/access'
 import { downloadName, readStream } from '@/galleries/files'
 import { getFavourites, recordDownload } from '@/galleries/store'
+import { openDownloads } from '@/galleries/types'
 import { uniqueNames, zipStream } from '@/galleries/zip'
 import { json } from '@/portal/http'
 
@@ -31,7 +32,8 @@ export async function GET(req: Request) {
   const r = await resolveGallery(q.get('via'), q.get('ref'), req)
   if (isDenied(r)) return json({ error: r.denied }, 404)
   const g = r.gallery
-  if (!g.downloads.all || !g.downloads[size]) return json({ error: 'not-allowed' }, 403)
+  const open = openDownloads(g)
+  if (!open.all || !open[size]) return json({ error: 'not-allowed' }, 403)
 
   let favs: string[] = []
   if (scope === 'favourites') {
