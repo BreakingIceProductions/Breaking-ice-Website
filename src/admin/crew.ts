@@ -3,7 +3,10 @@ import { PIPELINE_STAGES } from '@/sanity/portal/office-constants'
 import { categoryOf, needsVimeoPreview, versionLabel } from '@/portal/library'
 import { getGallery, listGalleries } from '@/galleries/store'
 import { crewCan, type AdminSession } from './auth'
-import { getProject } from './data'
+import { getProject, listProjects } from './data'
+import { fmtDate } from './dates'
+import type { Guest } from './guests'
+import { isSalesStage } from './lead'
 import { MILESTONE_LIST } from './milestones'
 import type { OfficeProject } from './types'
 
@@ -112,4 +115,21 @@ export async function crewPathOk(s: AdminSession, path: string) {
   const gallery = /^\/admin\/galleries\/([^/]+)(\/preview)?\/?$/.exec(path)
   if (gallery) return crewCanGallery(s, decode(gallery[1]))
   return false
+}
+
+/**
+ * For the back office's guest lists: the booked, live projects a contractor can be put on, the titles of
+ * the ones they're already on (archived ones too), and each guest as a row.
+ */
+export async function guestListData(guests: Guest[]) {
+  const all = await listProjects().catch(() => [])
+  const projects = all.filter((p) => !p.archived && !isSalesStage(p.pipelineStage)).map((p) => ({ id: p._id, title: p.title, org: p.client.organizationName })).sort((a, b) => a.title.localeCompare(b.title))
+  const onCrew = new Set(guests.flatMap((g) => (g.role === 'contractor' ? g.projectIds ?? [] : [])))
+  const projectTitles = Object.fromEntries(all.filter((p) => onCrew.has(p._id)).map((p) => [p._id, p.title]))
+  const now = new Date().toISOString()
+  const rows = guests.map((g) => {
+    const ended = g.until <= now
+    return { key: g._key, email: g.email, name: g.name, ended, when: `${ended ? 'Ended' : 'Through'} ${fmtDate(g.until)}`, ...(g.role === 'contractor' && { contractor: true, projectIds: g.projectIds ?? [] }) }
+  })
+  return { projects, projectTitles, rows }
 }

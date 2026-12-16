@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useNotify, useUndoable } from './confirm'
@@ -80,13 +81,16 @@ function ContractorEdit({ g, options, titles, onSave, busy }: { g: GuestRow; opt
   )
 }
 
-/** Add or remove view-only guests (look around, change nothing) and contractors (only their own projects). */
-export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectTitles = {} }: { guests: GuestRow[]; signInUrl: string; canEdit: boolean; projects?: CrewProjectOption[]; /** Titles of every project a contractor is on, archived ones too. */ projectTitles?: Record<string, string> }) {
+/**
+ * Add or remove view-only guests (look around, change nothing) and contractors (only their own projects).
+ * `only` narrows the card to one kind: Settings shows the view-only guests, the Contractors page the contractors.
+ */
+export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectTitles = {}, only }: { guests: GuestRow[]; signInUrl: string; canEdit: boolean; projects?: CrewProjectOption[]; /** Titles of every project a contractor is on, archived ones too. */ projectTitles?: Record<string, string>; only?: 'viewer' | 'contractor' }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [days, setDays] = useState(14)
-  const [role, setRole] = useState<'viewer' | 'contractor'>('viewer')
+  const [days, setDays] = useState(only === 'contractor' ? 90 : 14)
+  const [role, setRole] = useState<'viewer' | 'contractor'>(only ?? 'viewer')
   const [until, setUntil] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   const titles = new Map([...Object.entries(projectTitles), ...projects.map((p) => [p.id, p.title] as [string, string])])
@@ -136,7 +140,8 @@ export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectT
     return true
   }
 
-  const shown = guests.filter((g) => !hidden.includes(g.key ?? g.email))
+  const shown = guests.filter((g) => !hidden.includes(g.key ?? g.email) && (!only || (only === 'contractor') === Boolean(g.contractor)))
+  const kind = only === 'contractor' ? 'contractors' : only === 'viewer' ? 'guests' : 'guests or contractors'
 
   async function copy() {
     try {
@@ -151,34 +156,46 @@ export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectT
   return (
     <section className="p-card" aria-labelledby="h-guests">
       <div className="a-card-head">
-        <h2 id="h-guests" className="a-h2">Guests and contractors</h2>
+        <h2 id="h-guests" className="a-h2">{only === 'contractor' ? 'Contractors' : only === 'viewer' ? 'View-only guests' : 'Guests and contractors'}</h2>
         <button type="button" className="linklike small" onClick={copy}>{copied ? 'Copied' : 'Copy sign-in link'}</button>
       </div>
       <p className="sa-chips sd-tips m0">
         <span className="sa-chip">Ends on its own</span>
-        <HelpTip label="About guests and contractors">Everyone signs in with their own email. View-only guests see every page and can’t change anything. Contractors see only the projects you pick: dates, cuts, client notes and galleries, never money, contacts or emails. They can upload cuts and photos, but can’t send anything to the client. Removing someone signs them out within seconds (you can undo it first), and access ends by itself on the date shown.</HelpTip>
+        <HelpTip label={`About ${kind}`}>Everyone signs in with their own email. View-only guests see every page and can’t change anything. Contractors see only the projects you pick: dates, cuts, client notes and galleries, never money, contacts or emails. They can upload cuts and photos, but can’t send anything to the client. Removing someone signs them out within seconds (you can undo it first), and access ends by itself on the date shown.</HelpTip>
       </p>
 
       <ul className="a-doc-list">
         {shown.map((g) => (
           <li key={g.key ?? g.email}>
             <span className="stack min0">
-              <strong>{g.name || g.email} <span className="small muted">· {g.contractor ? 'Contractor' : 'View only'}</span></strong>
+              <strong>{g.name || g.email}{!only && <span className="small muted"> · {g.contractor ? 'Contractor' : 'View only'}</span>}</strong>
               {g.name && <span className="small muted">{g.email}</span>}
-              {g.contractor && <span className="small muted">{(g.projectIds ?? []).map((id) => titles.get(id) ?? 'A project that’s gone').join(', ') || 'No projects'}</span>}
+              {g.contractor && (
+                <span className="small muted">
+                  {(g.projectIds ?? []).length
+                    ? (g.projectIds ?? []).map((id, n) => (
+                        <span key={id}>
+                          {n > 0 && ', '}
+                          {titles.has(id) ? <Link className="text-link" href={`/admin/projects/${encodeURIComponent(id)}`}>{titles.get(id)}</Link> : 'A project that’s gone'}
+                        </span>
+                      ))
+                    : 'No projects'}
+                </span>
+              )}
             </span>
             <span className="row-wrap small">
               <span className={g.ended ? 'a-urgent' : 'muted'}>{g.when}</span>
+              {g.contractor && g.key && <Link className="text-link" href={`/admin/contractors/${g.key}`}>See their portal<span className="sr-only"> ({g.name || g.email})</span></Link>}
               {g.contractor && canEdit && !g.ended && <ContractorEdit g={g} options={projects} titles={titles} onSave={send} busy={busy} />}
               {g.fixed ? <span className="muted">Set in Vercel</span> : canEdit && <button type="button" className="linklike" disabled={busy} onClick={() => remove(g)}>Remove<span className="sr-only"> {g.name || g.email}</span></button>}
             </span>
           </li>
         ))}
-        {!shown.length && <li className="muted small">No guests or contractors right now.</li>}
+        {!shown.length && <li className="muted small">No {kind} right now.</li>}
       </ul>
 
       {canEdit && (
-        <Reveal label="+ Guest or contractor" openLabel="Close" className="sd-guest-reveal">
+        <Reveal label={only === 'contractor' ? '+ Contractor' : only === 'viewer' ? '+ Guest' : '+ Guest or contractor'} openLabel="Close" className="sd-guest-reveal">
         <form
           className="g-form"
           onSubmit={(e) => {
@@ -186,13 +203,13 @@ export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectT
             send({ action: 'add', email, name, days, role, ...(until && { until }), ...(role === 'contractor' && { projectIds: picked }) })
           }}
         >
-          <div className="field g-short">
+          {!only && <div className="field g-short">
             <label htmlFor="g-role">Access</label>
             <select id="g-role" className="input" value={role} onChange={(e) => setRole(e.target.value === 'contractor' ? 'contractor' : 'viewer')}>
               <option value="viewer">View only</option>
               <option value="contractor">Contractor</option>
             </select>
-          </div>
+          </div>}
           <div className="field g-wide"><label htmlFor="g-email">Email</label><input id="g-email" className="input" type="email" required placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <div className="field"><label htmlFor="g-name">Name (optional)</label><input id="g-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="field g-short">

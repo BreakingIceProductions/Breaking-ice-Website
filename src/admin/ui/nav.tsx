@@ -22,6 +22,8 @@ const ICONS: Record<string, React.ReactNode> = {
   retainers: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="M15 15.5a3 3 0 1 1-1-2.2M15 12.5v1.8h-1.8" /></>,
   // A photo: frame, sun, hills.
   galleries: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></>,
+  // A clapperboard: the editors and shooters on the crew.
+  crew: <><path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" /><path d="m4 11-.6-3.4 15.2-2.7.6 3.4Z" /><path d="m8.6 7.2 2 3M13.6 6.3l2 3" /></>,
   // A folder: each client's projects and files.
   finder: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></>,
   // Two books standing and one leaning.
@@ -114,6 +116,7 @@ export function AdminNav({ needs: initial = 0, id = 'a-nav' }: { needs?: number;
         { href: '/admin/portals', label: 'Client portals', icon: 'portals', on: at('/admin/portals') },
         { href: '/admin/retainers', label: 'Retainers', icon: 'retainers', on: at('/admin/retainers') },
         { href: '/admin/galleries', label: 'Galleries', icon: 'galleries', on: at('/admin/galleries') },
+        { href: '/admin/contractors', label: 'Contractors', icon: 'crew', on: at('/admin/contractors') },
       ],
     },
     {

@@ -31,7 +31,9 @@ const ID = 'bo-guests'
 const norm = (e: string) => e.trim().toLowerCase()
 
 export async function listGuests(): Promise<Guest[]> {
-  if (adminSampleMode()) return []
+  // The local preview shows one made-up contractor, so the Contractors page has something on it.
+  if (adminSampleMode())
+    return [{ _key: 'a1b2c3d4e5f6', email: 'editor@example.com', name: 'Sample Editor', until: new Date(Date.now() + 120 * 86_400_000).toISOString(), addedAt: new Date().toISOString(), role: 'contractor', projectIds: ['sample-closure', 'sample-caribou'] }]
   try {
     const doc = await portalClient.fetch<{ guests?: Guest[] } | null>(`*[_id == $id][0]{guests}`, { id: ID }, { cache: 'no-store' })
     return doc?.guests ?? []

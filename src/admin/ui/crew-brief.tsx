@@ -64,8 +64,8 @@ export function BriefText({ text }: { text: string }) {
   )
 }
 
-/** The editor's brief on a contractor's project card: the brief, steps to tick off, and how-tos. */
-export function CrewBrief({ projectId, brief }: { projectId: string; brief: CrewBriefView }) {
+/** The editor's brief on a contractor's project card: the brief, steps to tick off, and how-tos. `preview` (Josh looking) shows the ticks without changing them. */
+export function CrewBrief({ projectId, brief, preview }: { projectId: string; brief: CrewBriefView; preview?: boolean }) {
   const [done, setDone] = useState(() => new Set(brief.steps.filter((s) => s.done).map((s) => s.key)))
   const [msg, setMsg] = useState('')
 
@@ -111,7 +111,7 @@ export function CrewBrief({ projectId, brief }: { projectId: string; brief: Crew
                     alignItems: 'flex-start',
                   }}
                 >
-                  <input id={`st-${s.key}`} type="checkbox" checked={done.has(s.key)} onChange={(e) => toggle(s.key, e.target.checked)} style={{ marginTop: '0.25em' }} />
+                  <input id={`st-${s.key}`} type="checkbox" checked={done.has(s.key)} disabled={preview} onChange={(e) => toggle(s.key, e.target.checked)} style={{ marginTop: '0.25em' }} />
                   <div className="stack min0">
                     <label htmlFor={`st-${s.key}`} style={{ cursor: 'pointer' }}>
                       <strong style={done.has(s.key) ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>

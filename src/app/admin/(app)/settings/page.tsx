@@ -10,8 +10,7 @@ import { allCalendars, calendarPrefs } from '@/admin/calendar-feed'
 import { googleConnection, googleRedirect, hasGmailScope } from '@/admin/gcal'
 import { fmtDate } from '@/admin/dates'
 import { listGuests } from '@/admin/guests'
-import { listProjects } from '@/admin/data'
-import { isSalesStage } from '@/admin/lead'
+import { guestListData } from '@/admin/crew'
 import { GuestsCard } from '@/admin/ui/guests-card'
 import { SITE_URL } from '@/lib/site'
 import { serviceAccountEmail } from '@/admin/google'
@@ -39,11 +38,7 @@ export default async function Settings({ searchParams }: Props) {
     calendarPrefs().catch(() => ({ defaultCalendar: undefined })),
   ])
   const writable = (cals?.calendars ?? []).filter((c) => c.writable)
-  // Contractors can be put on booked, live projects. Titles of the ones they're already on are kept for the list.
-  const allProjects = await listProjects().catch(() => [])
-  const crewOptions = allProjects.filter((p) => !p.archived && !isSalesStage(p.pipelineStage)).map((p) => ({ id: p._id, title: p.title, org: p.client.organizationName })).sort((a, b) => a.title.localeCompare(b.title))
-  const onCrew = new Set(guests.flatMap((g) => (g.role === 'contractor' ? g.projectIds ?? [] : [])))
-  const crewTitles = Object.fromEntries(allProjects.filter((p) => onCrew.has(p._id)).map((p) => [p._id, p.title]))
+  const guestRows = (await guestListData(guests)).rows
   const icloudProblem = cals?.problems.find((p) => p.source === 'icloud')?.text
   const googleProblem = cals?.problems.find((p) => p.source === 'google')?.text
   const sa = serviceAccountEmail()
@@ -297,18 +292,12 @@ export default async function Settings({ searchParams }: Props) {
         <p className="m0">{adminEnv.emails.join(', ')}</p>
       </section>
 
+      {/* Contractors have their own page in the menu. */}
       <GuestsCard
+        only="viewer"
         canEdit={!admin.viewOnly}
         signInUrl={`${SITE_URL}/admin/sign-in`}
-        projects={crewOptions}
-        projectTitles={crewTitles}
-        guests={[
-          ...adminEnv.viewers.map((email) => ({ email, when: 'No end date', fixed: true })),
-          ...guests.map((g) => {
-            const ended = g.until <= new Date().toISOString()
-            return { key: g._key, email: g.email, name: g.name, ended, when: `${ended ? 'Ended' : 'Through'} ${fmtDate(g.until)}`, ...(g.role === 'contractor' && { contractor: true, projectIds: g.projectIds ?? [] }) }
-          }),
-        ]}
+        guests={[...adminEnv.viewers.map((email) => ({ email, when: 'No end date', fixed: true })), ...guestRows]}
       />
     </div>
   )
