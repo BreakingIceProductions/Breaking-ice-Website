@@ -62,6 +62,8 @@ export type OfficeState = {
   dismissed?: string[]
   /** Stage checklist steps ticked off on the board, as "<stage>:<step number>". */
   checks?: string[]
+  /** Keys of the editor's brief steps a contractor has ticked off. */
+  crewDone?: string[]
   /** Sales details kept while the project is a lead. Filled in on the lead page (/admin/leads/<id>). */
   lead?: LeadDetails
   /** Emails written and sent from the composer on the lead or project page, newest first (up to 50). */
@@ -127,6 +129,8 @@ export type OfficeProject = {
   milestones: Milestones
   schedule: ScheduleItem[]
   crew?: { _key: string; name?: string; role?: string }[]
+  /** The brief, steps and tips shown to the project's contractors (and nowhere else). */
+  crewBrief?: CrewBrief
   retainer?: { monthlyFee?: number; allowance?: string }
   client: OfficeClient
   activity: ActivityItem[]
@@ -170,4 +174,10 @@ export type StagePlan = {
   to: PipelineStage
   warnings: string[]
   actions: PlannedAction[]
+}
+
+export type CrewBrief = {
+  intro?: string
+  steps?: { _key: string; title?: string; detail?: string; due?: string }[]
+  sections?: { _key: string; heading?: string; body?: string }[]
 }

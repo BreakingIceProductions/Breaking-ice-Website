@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/admin/auth'
 import { crewProjects, type CrewProject } from '@/admin/crew'
 import { fmtDay, fmtRange, today } from '@/admin/dates'
+import { CrewBrief } from '@/admin/ui/crew-brief'
 import { CrewUpload } from '@/admin/ui/crew-upload'
 
 export const dynamic = 'force-dynamic'
@@ -49,6 +50,8 @@ function ProjectCard({ p }: { p: CrewProject }) {
         <h2 id={`cp-${p.id}`} className="a-h2">{p.title}</h2>
         <span className="small muted">{p.org} · {p.archived ? 'Archived' : p.stage}</span>
       </div>
+
+      {p.brief && <CrewBrief projectId={p.id} brief={p.brief} />}
 
       <div className="stack gap-2">
         <h3 className="small m0">Dates</h3>
