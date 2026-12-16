@@ -110,9 +110,9 @@ export function SignInForm({ headline, checkHeadline, checkMessage, demo, initia
         return
       }
       setError(
-        j.error === 'too-many' ? 'That’s a lot of tries. Wait a while, or email yourself a sign-in link instead.'
+        j.error === 'too-many' ? 'That’s a lot of tries. Wait a while, or use “Email me a code” instead.'
         : j.error === 'not-configured' ? 'The client portal isn’t switched on yet. Email josh@breakingiceproductions.com and we’ll send what you need.'
-        : 'That email and password don’t match. Forgot it, or haven’t set one yet? Use the link below and we’ll email you a code.',
+        : 'That email and password don’t match. Forgot it, or haven’t set one yet? Choose “Email me a code” instead.',
       )
       setPassword('')
       passRef.current?.focus()
@@ -122,10 +122,12 @@ export function SignInForm({ headline, checkHeadline, checkMessage, demo, initia
     setBusy(false)
   }
 
-  function backToEmailLink() {
-    setStep('email')
+  /** The other way in: sends the code straight away when the email is already typed. */
+  function useCodeInstead() {
     setPassword('')
     setError('')
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return void send()
+    setStep('email')
     setTimeout(() => emailRef.current?.focus(), 0)
   }
 
@@ -133,7 +135,7 @@ export function SignInForm({ headline, checkHeadline, checkMessage, demo, initia
     return (
       <div className="stack signin-step" style={{ gap: 'var(--space-6)' }}>
         <h1 className="h1">{headline}</h1>
-        <p className="muted body-lg" style={{ margin: 0 }}>Sign in with your email and password.</p>
+        <p className="muted body-lg" style={{ margin: 0 }}>Use your password, or have us email you a one-time code. Either works, any time.</p>
         {notice && <p className="notice" role="status" style={{ margin: 0 }}>{notice}</p>}
         <form onSubmit={signInWithPassword} className="stack" style={{ gap: 'var(--space-4)' }} noValidate>
           <div className="field">
@@ -166,12 +168,11 @@ export function SignInForm({ headline, checkHeadline, checkMessage, demo, initia
           </div>
           {error && <p id="p-err" role="alert" className="err" style={{ margin: 0 }}>{error}</p>}
           <div className="btn-row">
-            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'One moment…' : 'Sign in'}</button>
+            <button type="button" className="btn btn-secondary" onClick={useCodeInstead} disabled={busy}>Email me a code</button>
           </div>
         </form>
-        <div className="btn-row">
-          <button type="button" className="linklike" onClick={backToEmailLink} disabled={busy}>Forgot your password, or don’t have one yet?</button>
-        </div>
+        <p className="muted small" style={{ margin: 0 }}>Forgot your password, or don’t have one yet? Use the code.</p>
         {demo && (
           <div className="demo-box">
             <strong>Curious what it looks like?</strong>
@@ -246,7 +247,7 @@ export function SignInForm({ headline, checkHeadline, checkMessage, demo, initia
   return (
     <div className="stack signin-step" style={{ gap: 'var(--space-6)' }}>
       <h1 className="h1">Sign in with an emailed code</h1>
-      <p className="muted body-lg" style={{ margin: 0 }}>Forgot your password, or don’t have one yet? We’ll email you a link and a 6-digit code. Once you’re in, you can choose a new password.</p>
+      <p className="muted body-lg" style={{ margin: 0 }}>We’ll email you a link and a 6-digit code. You don’t need a password, but you can set one once you’re in.</p>
       {notice && <p className="notice" role="status" style={{ margin: 0 }}>{notice}</p>}
       <form onSubmit={send} className="stack" style={{ gap: 'var(--space-4)' }} noValidate>
         <div className="field">

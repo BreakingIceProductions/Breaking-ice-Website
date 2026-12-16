@@ -539,24 +539,29 @@ function PortalPassword({ email }: { email: string }) {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState<'reset' | 'remove' | 'choose' | null>(null)
   const [chosen, setChosen] = useState('')
+  /** Organization + year + "!", from the server; Josh can change it before setting it. */
+  const [tempText, setTempText] = useState('')
+  const [suggested, setSuggested] = useState('')
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/portal-password?email=${encodeURIComponent(email)}`).catch(() => null)
     const d = r ? await r.json().catch(() => ({})) : {}
-    if (r?.ok && d.status) setStatus(d.status)
-    else setMsg({ text: d.message || 'Couldn’t check their password.', bad: true })
+    if (r?.ok && d.status) {
+      setStatus(d.status)
+      setSuggested(d.suggested ?? '')
+    } else setMsg({ text: d.message || 'Couldn’t check their password.', bad: true })
   }, [email])
   useEffect(() => { void load() }, [load])
 
   const act = async (method: 'POST' | 'DELETE') => {
     setBusy(true)
     setMsg(null)
-    const r = await fetch('/api/admin/portal-password', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null)
+    const r = await fetch('/api/admin/portal-password', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, ...(method === 'POST' && { temporary: tempText }) }) }).catch(() => null)
     const d = r ? await r.json().catch(() => ({})) : {}
     setBusy(false)
-    setConfirming(null)
+    if (r?.ok || method === 'DELETE') setConfirming(null)
     if (!r?.ok) return setMsg({ text: d.message || 'That didn’t work. Try again.', bad: true })
     if (method === 'POST') {
       setTemp({ password: d.password, days: d.days })
@@ -628,8 +633,11 @@ function PortalPassword({ email }: { email: string }) {
               ? status?.state === 'set' ? 'Their current password stops working right away. Make a temporary one?' : 'Make a temporary password for them?'
               : 'Remove their password? They’ll need an emailed code to sign in.'}
           </p>
+          {confirming === 'reset' && (
+            <input className="input" type="text" autoComplete="off" spellCheck={false} value={tempText} onChange={(e) => setTempText(e.target.value)} aria-label="Temporary password" style={{ fontFamily: 'monospace', fontSize: 16 }} />
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(confirming === 'reset' ? 'POST' : 'DELETE')}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy || (confirming === 'reset' && tempText.trim().length < 8)} onClick={() => act(confirming === 'reset' ? 'POST' : 'DELETE')}>
               {busy ? 'Working…' : confirming === 'reset' ? 'Make temporary password' : 'Remove password'}
             </button>
             <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={() => setConfirming(null)}>Cancel</button>
@@ -638,7 +646,7 @@ function PortalPassword({ email }: { email: string }) {
       ) : (
         status && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming('reset')}>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setMsg(null); setTempText(suggested); setConfirming('reset') }}>
               {status.state === 'none' ? 'Give them a password' : 'Reset password'}
             </button>
             <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setMsg(null); setConfirming('choose') }}>Choose their password</button>

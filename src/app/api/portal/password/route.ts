@@ -52,6 +52,9 @@ export async function POST(req: Request) {
     return json({ ok: false, error: had ? 'confirm' : 'recent' }, 403)
   const problem = passwordProblem(password, session.email)
   if (problem) return json({ ok: false, error: 'weak', message: problem }, 400)
+  // Temporary passwords follow a pattern, so one can't be kept as their own.
+  if (session.method === 'temporary' && (await verifyPassword(session.email, password)).ok)
+    return json({ ok: false, error: 'weak', message: 'Pick something different from the temporary password.' }, 400)
   await setPassword(session.email, password)
   notify(session.email, had ? 'changed' : 'set')
   // From a temporary password to their own: now a normal sign-in.

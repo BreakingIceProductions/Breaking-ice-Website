@@ -34,8 +34,7 @@ type PasswordDoc = {
 }
 
 export const TEMPORARY_DAYS = 7
-/** No 0/O, 1/l/I, so it can be read out over the phone. */
-const READABLE = 'abcdefghjkmnpqrstuvwxyz23456789'
+export const TEMPORARY_MIN = 8
 
 const N = 2 ** 15
 const R = 8
@@ -123,10 +122,25 @@ export async function setPassword(email: string, password: string) {
   await portalClient.createOrReplace(doc)
 }
 
-/** A new temporary password for Josh to pass on, e.g. "k7mq-x4tp-9wzr" (about 60 bits). Replaces any password they had. */
-export async function setTemporaryPassword(email: string, by: string) {
-  const bytes = randomBytes(12)
-  const plain = Array.from(bytes, (b) => READABLE[b % READABLE.length]).join('').replace(/(.{4})(?=.)/g, '$1-')
+/**
+ * Josh's convention for temporary passwords: organization, year, exclamation mark ("SDEC2026!").
+ * Long names (four words or more) become initials; anything after a dash or in brackets is dropped.
+ * It's guessable by design, so it stays limited: 7 days, opens only the "choose your password" page,
+ * and can't be kept as their own password. The back office can edit it before setting it.
+ */
+export function conventionPassword(organizationName: string, now = new Date()) {
+  const year = now.toLocaleDateString('en-CA', { year: 'numeric', timeZone: 'America/Edmonton' })
+  const words = organizationName
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\(.*?\)/g, ' ').split(/\s[–—-]\s/)[0]
+    .split(/[^A-Za-z0-9]+/)
+    .filter((w) => w && !/^(the|of|and|for|inc|ltd|corp)$/i.test(w))
+  const org = words.length >= 4 ? words.map((w) => w[0].toUpperCase()).join('') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join('')
+  return `${org || 'Welcome'}${year}!`
+}
+
+/** A temporary password for Josh to pass on. Replaces any password they had. */
+export async function setTemporaryPassword(email: string, by: string, plain: string) {
   const now = Date.now()
   const doc: PasswordDoc = {
     _id: docId(email),
