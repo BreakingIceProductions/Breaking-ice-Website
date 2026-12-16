@@ -33,6 +33,9 @@ export function sampleOfficeProjects(): OfficeProject[] {
       crew: [{ _key: 'k1', name: 'Josh Ferguson', role: 'Director, editor' }],
       deliverables: [
         { _key: 'd1', title: 'Rigging', version: 2, status: 'approved' },
+        // Shows the Files tab's version stack and a draft (not sent yet).
+        { _key: 'd1b', title: 'Rigging', version: 3, date: d(-1), status: 'in-progress' },
+        { _key: 'd3a', title: 'Turbine removal', category: 'video', version: 1, date: d(-12), status: 'changes-requested' },
         { _key: 'd2', title: 'Soil & water sampling', version: 2, status: 'changes-requested', notifiedAt: at(-3) },
         {
           _key: 'd3',

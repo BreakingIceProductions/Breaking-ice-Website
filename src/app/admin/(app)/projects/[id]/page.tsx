@@ -28,6 +28,7 @@ import { QuoteCard } from '@/admin/ui/quote-card'
 import { requestRow, sendProjects, sendTemplates } from '@/admin/sign-rows'
 import { RequestTable, SendDocumentToggle, type RequestRow, type SendTemplate } from '@/admin/ui/sign-requests'
 import { ReviewEmail } from '@/admin/ui/review-email'
+import { FilesBrowser } from '@/portal/files-browser'
 import { StageControl } from '@/admin/ui/stage-control'
 import { SyncButton } from '@/admin/ui/sync-button'
 import { invoiceUrl, zohoConnection } from '@/admin/zoho'
@@ -53,6 +54,7 @@ const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'emails', label: 'Emails' },
   { key: 'money', label: 'Money' },
+  { key: 'files', label: 'Files' },
   { key: 'portal', label: 'Portal and files' },
   { key: 'documents', label: 'Documents' },
 ] as const
@@ -196,7 +198,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
         : p.pipelineStage === 'delivered' || p.pipelineStage === 'paid'
           ? { label: 'Check the invoices', href: `${base}?tab=money` }
           : p.pipelineStage === 'shoot'
-            ? { label: 'Open the files', href: lib }
+            ? { label: 'Open the files', href: `${base}?tab=files` }
             : compose
               ? { label: 'Email the client', href: '?email=1' }
               : undefined
@@ -285,6 +287,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           </div>
         )}
         {tab === 'emails' && <div className="pj-body"><Emails p={p} /></div>}
+        {tab === 'files' && <div className="pj-body"><FilesBrowser admin projectId={p._id} slug={p.slug} readOnly={Boolean(admin.viewOnly)} /></div>}
         {tab === 'money' && (
           <div className="pj-body">
           <Money p={p} si={si} zohoOrg={zohoOrg}>

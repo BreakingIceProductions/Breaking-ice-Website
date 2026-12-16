@@ -9,7 +9,7 @@ import { Delivery } from '@/portal/delivery'
 import { DocumentsToSign } from '@/portal/documents-to-sign'
 import { billingStatus, CLIENT_STAGES, clientStage } from '@/portal/library'
 import { PaymentList } from '@/portal/payment-list'
-import { ProjectLibrary } from '@/portal/portal-library'
+import { PortalFiles } from '@/portal/portal-files'
 import { listRequests } from '@/portal/sign-store'
 import { fmtDate, ProducerCard, StageBar } from '@/portal/ui'
 
@@ -103,7 +103,7 @@ export default async function PortalProject({ params, searchParams }: Props) {
       <section id="work" aria-labelledby="work-h" className="p-work p-anchor">
         <h2 id="work-h" className="h3">Your work</h2>
         <Suspense>
-          <ProjectLibrary project={forBrowser} demo={Boolean(session.demo)} uploaderName={me?.name ?? ''} viewOnly={Boolean(session.preview)} />
+          <PortalFiles project={forBrowser} demo={Boolean(session.demo)} uploaderName={me?.name ?? ''} viewOnly={Boolean(session.preview)} />
         </Suspense>
       </section>
     </div>
