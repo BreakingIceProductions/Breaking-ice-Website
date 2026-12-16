@@ -311,15 +311,18 @@ export type RetainerChoice = {
  */
 export type PortalPayment = {
   _id: string
-  /** Missing on retainer payments. */
+  /** Missing on retainer and photo payments. */
   projectId?: string
+  /** Photo payments: the gallery the photos were picked from, and its title. */
+  galleryId?: string
+  galleryTitle?: string
   clientId: string
   /** Project slug and title, for links and labels. */
   slug?: string
   projectTitle?: string
   /** The client's name, where a query asks for it (retainer payments have no project to name). */
   clientName?: string
-  kind: 'deposit' | 'balance' | 'other' | 'retainer'
+  kind: 'deposit' | 'balance' | 'other' | 'retainer' | 'photos'
   label: string
   /** Before tax. */
   amount: number

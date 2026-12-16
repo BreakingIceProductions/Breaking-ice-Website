@@ -4,10 +4,11 @@ import { cookies } from 'next/headers'
 import { adminFromRequest, crewCan, getAdminSession } from '@/admin/auth'
 import { getSession } from '@/portal/auth'
 import { sessionSecret } from '@/portal/config'
-import { getAccess } from '@/portal/data'
+import { getAccess, getPortalSettings } from '@/portal/data'
+import type { PortalClient } from '@/portal/types'
 import { viewUrl } from './files'
-import { getFavourites, getGallery, getGalleryBySlug, useMemory, type Who } from './store'
-import { galleryClientIds, isExpired, type Gallery, type GalleryView, type GalleryViewer, zipParts } from './types'
+import { getFavourites, getGallery, getGalleryBySlug, listOrders, useMemory, type Who } from './store'
+import { galleryClientIds, isExpired, openDownloads, type Gallery, type GalleryView, type GalleryViewer, type SaleView, zipParts } from './types'
 
 /**
  * Who may open a gallery, and as whom:
@@ -23,7 +24,7 @@ import { galleryClientIds, isExpired, type Gallery, type GalleryView, type Galle
  */
 
 export type Via = 'portal' | 'share' | 'admin'
-export type Resolved = { gallery: Gallery; viewer: GalleryViewer; who: Who | null; via: Via; ref: string; org?: string; /** Nothing is written (samples outside local dev, previews). */ readOnly: boolean }
+export type Resolved = { gallery: Gallery; viewer: GalleryViewer; who: Who | null; via: Via; ref: string; org?: string; /** Portal only: the signed-in person's client that the gallery is tagged with. */ client?: PortalClient; /** Nothing is written (samples outside local dev, previews). */ readOnly: boolean }
 export type Denied = { denied: 'not-found' | 'closed' | 'locked'; gallery?: Gallery }
 
 const UNLOCK = (id: string) => `bi_gal_${id.replace(/[^\w-]/g, '')}`
@@ -115,6 +116,7 @@ export async function resolveGallery(via: unknown, ref: unknown, req?: Request):
       via,
       ref,
       org: matched?.organizationName ?? gallery.clientName,
+      client: matched ?? (gallery.sample ? access.clients[0] : undefined),
       viewer: { kind: 'client', name, email: session.email, canFavourite: !preview },
       who: preview ? null : { kind: 'client', name, email: session.email, id: session.email },
       readOnly,
@@ -146,6 +148,26 @@ export const isDenied = (r: Resolved | Denied): r is Denied => 'denied' in r
 /** A nameless share visitor still counts in the stats, as one "Visitor" per browser-less hit. */
 export const statsWho = (r: Resolved): Who | null => (r.via === 'admin' || r.viewer.name.endsWith('(viewing as client)') ? null : r.who ?? { kind: 'guest', name: 'Visitor (no name given)', id: 'anonymous' })
 
+/** Photo keys this client has paid for: the only ones whose full-size file opens in a sale gallery. */
+export async function boughtKeys(r: Resolved): Promise<Set<string>> {
+  if (!r.gallery.sale?.on || r.via !== 'portal' || !r.client) return new Set()
+  return new Set((await listOrders(r.gallery._id, [r.client._id])).filter((o) => o.status === 'paid').flatMap((o) => o.keys))
+}
+
+async function saleView(r: Resolved): Promise<SaleView | undefined> {
+  const { sale } = r.gallery
+  if (!sale?.on) return undefined
+  const client = r.via === 'portal' ? r.client : undefined
+  const [orders, settings] = await Promise.all([client ? listOrders(r.gallery._id, [client._id]) : [], getPortalSettings()])
+  return {
+    price: sale.price,
+    terms: sale.terms,
+    gst: Boolean(settings.gstNumber) && !client?.noGst,
+    canOrder: Boolean(client && r.who && !r.readOnly),
+    orders: orders.filter((o) => o.status !== 'declined').map((o) => ({ id: o._id, status: o.status, keys: o.keys, amount: o.amount, createdAt: o.createdAt })),
+  }
+}
+
 /** What the browser gets: photo addresses, favourites, and nothing secret. */
 export async function galleryView(r: Resolved): Promise<GalleryView> {
   const g = r.gallery
@@ -153,7 +175,7 @@ export async function galleryView(r: Resolved): Promise<GalleryView> {
   const setKeys = new Set(g.sets.map((s) => s._key))
   const photos = g.photos.map((p) => ({ key: p._key, set: p.set && setKeys.has(p.set) ? p.set : first, name: p.name, w: p.w, h: p.h, thumb: viewUrl(g, p, 'thumb'), web: viewUrl(g, p, 'web') }))
   const cover = g.photos.find((p) => p._key === g.coverKey) ?? g.photos[0]
-  const favourites = r.who && r.viewer.canFavourite ? await getFavourites(g._id, r.who) : []
+  const [favourites, sale] = await Promise.all([r.who && r.viewer.canFavourite ? getFavourites(g._id, r.who) : [], saleView(r)])
   return {
     id: g._id,
     title: g.title,
@@ -163,13 +185,14 @@ export async function galleryView(r: Resolved): Promise<GalleryView> {
     cover: cover ? { thumb: viewUrl(g, cover, 'thumb'), web: viewUrl(g, cover, 'web'), w: cover.w, h: cover.h } : undefined,
     sets: g.sets.filter((s) => photos.some((p) => p.set === s._key)),
     photos,
-    downloads: g.downloads,
+    downloads: openDownloads(g),
     expiresOn: g.expiresOn,
     totals: { full: g.photos.reduce((n, p) => n + p.size, 0), web: g.photos.reduce((n, p) => n + (p.webSize ?? p.size / 6), 0) },
     via: r.via,
     ref: r.ref,
     viewer: r.viewer,
     favourites,
+    sale,
     sample: Boolean(g.sample),
   }
 }

@@ -2,9 +2,11 @@
 
 /* eslint-disable @next/next/no-img-element -- photos are short-lived signed R2 addresses, not next/image material */
 
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatBytes, type GalleryView, type GalleryViewer as Viewer, type PhotoSize, type PhotoView } from '../types'
 import { longDate, plural } from './format'
+import { cad, MARK, Orders, PickBar, RequestForm, Tick } from './sale'
 import '../gallery.css'
 
 /**
@@ -85,20 +87,27 @@ export function GalleryViewer({ view }: Props) {
   const [toast, setToast] = useState('')
   const [askName, setAskName] = useState<string | null>(null)
   const [zipOpen, setZipOpen] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const router = useRouter()
   const pushed = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // Hearts: anyone who can save them, plus share guests (asked for a name first). Never previews or admin.
-  const showHearts = view.via !== 'admin' && (viewer.canFavourite || viewer.kind === 'guest')
+  // In a sale gallery the same saved list is the selection to buy, so only someone who can buy sees it.
+  const sale = view.sale
+  const showHearts = view.via !== 'admin' && (sale ? sale.canOrder : viewer.canFavourite || viewer.kind === 'guest')
+  const marks = useMemo(() => new Map((sale?.orders ?? []).flatMap((o) => o.keys.map((k) => [k, MARK[o.status] ?? ''] as const))), [sale])
+  const bought = useMemo(() => new Set((sale?.orders ?? []).filter((o) => o.status === 'paid').flatMap((o) => o.keys)), [sale])
   const sizes = (['full', 'web'] as const).filter((s) => view.downloads[s])
   const canZip = view.downloads.all && sizes.length > 0 && view.photos.length > 0
 
   const byKey = useMemo(() => new Map(view.photos.map((p) => [p.key, p])), [view.photos])
+  const picks = useMemo(() => (sale ? view.photos.filter((p) => favs.has(p.key) && !marks.has(p.key)) : []), [sale, view.photos, favs, marks])
   const shown = useMemo(() => {
     if (tab === 'all') return view.photos
-    if (tab === 'favourites') return view.photos.filter((p) => favs.has(p.key))
+    if (tab === 'favourites') return view.photos.filter((p) => favs.has(p.key) && !marks.has(p.key))
     return view.photos.filter((p) => p.set === tab)
-  }, [tab, view.photos, favs])
+  }, [tab, view.photos, favs, marks])
 
   const say = useCallback((msg: string) => {
     setToast(msg)
@@ -163,10 +172,10 @@ export function GalleryViewer({ view }: Props) {
         undo()
         const err = (await res.json().catch(() => ({}))) as { error?: string }
         if (err.error === 'name-needed') setAskName(key)
-        else say('That favourite didn’t save. Please try again.')
+        else say('That didn’t save. Please try again.')
       } catch {
         undo()
-        say('That favourite didn’t save. Check your connection and try again.')
+        say('That didn’t save. Check your connection and try again.')
       }
     },
     [view.via, view.ref, say],
@@ -206,10 +215,11 @@ export function GalleryViewer({ view }: Props) {
             )}
             {view.sets.length > 1 && view.sets.map((s) => <TabButton key={s._key} current={tab === s._key} onClick={() => setTab(s._key)} label={s.title} count={view.photos.filter((p) => p.set === s._key).length} />)}
             {showHearts && (
-              <TabButton current={tab === 'favourites'} onClick={() => setTab('favourites')} label="Favourites" count={favs.size} heart />
+              <TabButton current={tab === 'favourites'} onClick={() => setTab('favourites')} label={sale ? 'Selected' : 'Favourites'} count={sale ? picks.length : favs.size} heart={!sale} />
             )}
             {view.sets.length <= 1 && !showHearts && <span className="gv-count">{plural(view.photos.length, 'photo')}</span>}
           </div>
+          {sale && <span className="gv-count">{cad(sale.price)} per photo{sale.gst ? ' + GST' : ''}</span>}
           {canZip && (
             <button type="button" className="gv-action" onClick={() => setZipOpen(true)}>
               <DownloadIcon />
@@ -219,14 +229,16 @@ export function GalleryViewer({ view }: Props) {
         </div>
       </div>
 
+      {sale && <Orders sale={sale} byKey={byKey} href={(key) => downloadHref(key, 'full')} />}
+
       <section className="gv-grid-wrap" aria-label="Photos">
         {shown.length ? (
-          <JustifiedGrid key={tab} photos={shown} favs={favs} showHearts={showHearts} onOpen={open} onHeart={toggleFav} />
+          <JustifiedGrid key={tab} photos={shown} favs={favs} showHearts={showHearts} pick={Boolean(sale)} marks={marks} onOpen={open} onHeart={toggleFav} />
         ) : tab === 'favourites' ? (
           <div className="gv-empty">
-            <span className="gv-empty-heart" aria-hidden="true"><Heart /></span>
-            <h2>No favourites yet</h2>
-            <p>Tap the heart on any photo to keep it here. It’s a handy way to tell us which ones you love.</p>
+            <span className="gv-empty-heart" aria-hidden="true">{sale ? <Tick /> : <Heart />}</span>
+            <h2>{sale ? 'Nothing selected yet' : 'No favourites yet'}</h2>
+            <p>{sale ? 'Tap the circle on any photo you’d like to buy and it’ll be listed here.' : 'Tap the heart on any photo to keep it here. It’s a handy way to tell us which ones you love.'}</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('all')}>See all photos</button>
           </div>
         ) : (
@@ -242,8 +254,10 @@ export function GalleryViewer({ view }: Props) {
           photo={openPhoto}
           list={lightboxList}
           fav={favs.has(openPhoto.key)}
-          showHeart={showHearts}
-          sizes={sizes}
+          showHeart={showHearts && !marks.has(openPhoto.key)}
+          pick={Boolean(sale)}
+          mark={marks.get(openPhoto.key)}
+          sizes={bought.has(openPhoto.key) ? ['full'] : sizes}
           downloadHref={downloadHref}
           onHeart={() => toggleFav(openPhoto.key)}
           onGo={go}
@@ -263,6 +277,27 @@ export function GalleryViewer({ view }: Props) {
             say(`Thanks, ${v.name}. Your favourites will be saved.`)
           }}
         />
+      )}
+
+      {sale && showHearts && picks.length > 0 && !openPhoto && <PickBar count={picks.length} sale={sale} onReview={() => setRequesting(true)} />}
+
+      {sale && requesting && (
+        <Modal label="Request these photos" onCancel={() => setRequesting(false)}>
+          <RequestForm
+            view={view}
+            sale={sale}
+            photos={picks}
+            onRemove={(key) => void sendFav(key, false)}
+            onCancel={() => setRequesting(false)}
+            onSent={(keys) => {
+              setRequesting(false)
+              setTab('all')
+              setFavs((s) => new Set([...s].filter((k) => !keys.includes(k))))
+              say('Request sent. We’ll be in touch to confirm.')
+              router.refresh()
+            }}
+          />
+        </Modal>
       )}
 
       {zipOpen && <ZipDialog view={view} sizes={sizes} favCount={viewer.canFavourite ? favs.size : 0} onClose={() => setZipOpen(false)} />}
@@ -318,7 +353,7 @@ function Hero({ view }: { view: GalleryView }) {
 
 /* ── Grid ───────────────────────────────────────────────────────────── */
 
-function JustifiedGrid({ photos, favs, showHearts, onOpen, onHeart }: { photos: PhotoView[]; favs: Set<string>; showHearts: boolean; onOpen: (k: string) => void; onHeart: (k: string) => void }) {
+function JustifiedGrid({ photos, favs, showHearts, pick, marks, onOpen, onHeart }: { photos: PhotoView[]; favs: Set<string>; showHearts: boolean; /** Ticks to buy instead of hearts. */ pick: boolean; /** Photos already asked for, with the word to show. */ marks: Map<string, string>; onOpen: (k: string) => void; onHeart: (k: string) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -360,9 +395,11 @@ function JustifiedGrid({ photos, favs, showHearts, onOpen, onHeart }: { photos: 
                 <button type="button" className="gv-open" onClick={() => onOpen(p.key)} aria-label={`Open ${p.name}`}>
                   <img src={p.thumb} alt="" loading="lazy" decoding="async" width={p.w} height={p.h} />
                 </button>
-                {showHearts && (
-                  <button type="button" className="gv-heart" aria-pressed={favs.has(p.key)} aria-label={favs.has(p.key) ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`} onClick={() => onHeart(p.key)}>
-                    <Heart on={favs.has(p.key)} />
+                {marks.has(p.key) ? (
+                  <span className="gv-mark">{marks.get(p.key)}</span>
+                ) : showHearts && (
+                  <button type="button" className={`gv-heart${pick ? ' gv-pick' : ''}`} aria-pressed={favs.has(p.key)} aria-label={pick ? `Select ${p.name}` : favs.has(p.key) ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`} onClick={() => onHeart(p.key)}>
+                    {pick ? <Tick on={favs.has(p.key)} /> : <Heart on={favs.has(p.key)} />}
                   </button>
                 )}
               </div>
@@ -377,11 +414,13 @@ function JustifiedGrid({ photos, favs, showHearts, onOpen, onHeart }: { photos: 
 
 /* ── Lightbox ───────────────────────────────────────────────────────── */
 
-function Lightbox({ photo, list, fav, showHeart, sizes, downloadHref, onHeart, onGo, onClose }: {
+function Lightbox({ photo, list, fav, showHeart, pick, mark, sizes, downloadHref, onHeart, onGo, onClose }: {
   photo: PhotoView
   list: PhotoView[]
   fav: boolean
   showHeart: boolean
+  pick: boolean
+  mark?: string
   sizes: readonly PhotoSize[]
   downloadHref: (key: string, size: PhotoSize) => string
   onHeart: () => void
@@ -456,9 +495,10 @@ function Lightbox({ photo, list, fav, showHeart, sizes, downloadHref, onHeart, o
           <span className="gv-lb-n">{i + 1} / {list.length}</span>
         </p>
         <div className="gv-lb-actions">
+          {mark && <span className="gv-mark gv-mark-lb">{mark}</span>}
           {showHeart && (
-            <button type="button" className={`gv-lb-btn${fav ? ' is-fav' : ''}`} aria-pressed={fav} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} onClick={onHeart}>
-              <Heart on={fav} />
+            <button type="button" className={`gv-lb-btn${fav ? ' is-fav' : ''}${pick ? ' gv-lb-dl' : ''}`} aria-pressed={fav} aria-label={pick ? 'Select this photo' : fav ? 'Remove from favourites' : 'Add to favourites'} onClick={onHeart}>
+              {pick ? <><Tick on={fav} /><span>{fav ? 'Selected' : 'Select'}</span></> : <Heart on={fav} />}
             </button>
           )}
           {sizes.map((s) => (

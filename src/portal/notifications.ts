@@ -53,6 +53,10 @@ export const notificationsFor = cache(async () => {
       add(`retainer-${x.clientId}`, 'Monthly retainer', { key: `pay-${x._id}`, label: `${x.label} · ${money(x.total)}`, sub: 'Ready to pay', href })
       continue
     }
+    if (x.kind === 'photos' && x.galleryId) {
+      add(`photos-${x.galleryId}`, x.galleryTitle ?? 'Photos', { key: `pay-${x._id}`, label: `${x.label} · ${money(x.total)}`, sub: 'Ready to pay', href: `/portal/galleries/${encodeURIComponent(x.galleryId)}#billing` })
+      continue
+    }
     const p = (x.projectId && byId.get(x.projectId)) || (x.slug && bySlug.get(x.slug)) || undefined
     add(p?._id ?? `pay-${x.slug ?? x._id}`, p?.title ?? x.projectTitle ?? 'Payments', { key: `pay-${x._id}`, label: `${x.label} · ${money(x.total)}`, sub: 'Ready to pay', href: x.slug ? `/portal/${x.slug}#billing` : '/portal' })
   }

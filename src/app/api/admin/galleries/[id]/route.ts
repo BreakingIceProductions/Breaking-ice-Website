@@ -2,9 +2,11 @@ import { addLog } from '@/admin/data'
 import { adminFromRequest, crewCan, logCrew } from '@/admin/auth'
 import { day, docId, KEY_RE, keyList, str } from '@/galleries/admin-input'
 import { removePhotoFiles } from '@/galleries/files'
-import { deleteGallery, getGallery, movePhotos, newKey, newSlug, removePhotos, reorderPhotos, setPassword, setSets, updateGallery, type GalleryPatch } from '@/galleries/store'
+import { deleteGallery, getGallery, listOrders, movePhotos, newKey, newSlug, removePhotos, reorderPhotos, setPassword, setSale, setSets, updateGallery, updateOrder, useMemory, type GalleryPatch } from '@/galleries/store'
 import type { Gallery, GalleryPhoto, GallerySet } from '@/galleries/types'
+import { portalClient } from '@/portal/data'
 import { json } from '@/portal/http'
+import { createPhotoPayment } from '@/portal/payments'
 
 export const runtime = 'nodejs'
 
@@ -16,6 +18,8 @@ export const runtime = 'nodejs'
  *   sets            add, rename, reorder, remove sets (a set with photos needs { moveTo })
  *   move / reorder  photos between sets, or into a new order
  *   remove-photos   takes photos out and deletes their files
+ *   sale            sell the photos: on/off, dollars per photo, and Josh's usage terms
+ *   order           a client's request: { orderId, do: 'bill' | 'decline' | 'mark-paid' }
  *   delete-gallery  everything, once the title is typed to confirm
  */
 
@@ -103,6 +107,42 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!Object.keys(patch).length) return bad()
     await updateGallery(g._id, patch)
     return json({ ok: true })
+  }
+
+  if (action === 'sale') {
+    const price = Math.round(Number(String(body.price ?? '').replace(/[$,\s]/g, '')) * 100) / 100
+    const on = body.on === true
+    if (!Number.isFinite(price) || price < 0 || price > 100_000 || (on && !(price > 0))) return bad('price')
+    const terms = str(body.terms ?? '', 2000)
+    await setSale(g._id, { on, price, ...(terms ? { terms } : {}) })
+    return json({ ok: true })
+  }
+
+  if (action === 'order') {
+    const order = (await listOrders(g._id)).find((o) => o._id === body.orderId)
+    if (!order) return json({ ok: false, error: 'not-found' }, 404)
+    if (body.do === 'bill') {
+      if (order.status !== 'requested') return json({ ok: false, error: 'order-moved' }, 409)
+      if (useMemory()) {
+        await updateOrder(order._id, { status: 'billed', paymentId: 'memory' })
+        return json({ ok: true, invoiced: false, sample: true })
+      }
+      const { payment, invoiced } = await createPhotoPayment({ orderId: order._id, clientId: order.clientId, galleryId: g._id, galleryTitle: g.title, count: order.keys.length, amount: order.amount })
+      await updateOrder(order._id, { status: 'billed', paymentId: payment._id })
+      return json({ ok: true, invoiced })
+    }
+    if (body.do === 'decline') {
+      if (order.status !== 'requested') return json({ ok: false, error: 'order-moved' }, 409)
+      await updateOrder(order._id, { status: 'declined' })
+      return json({ ok: true })
+    }
+    if (body.do === 'mark-paid') {
+      if (order.status !== 'due' && order.status !== 'sent') return json({ ok: false, error: 'order-moved' }, 409)
+      if (order.paymentId && !useMemory()) await portalClient.patch(order.paymentId).set({ status: 'paid', paidAt: new Date().toISOString(), method: 'outside' }).commit()
+      else await updateOrder(order._id, { status: 'paid' })
+      return json({ ok: true })
+    }
+    return bad()
   }
 
   if (action === 'password') {

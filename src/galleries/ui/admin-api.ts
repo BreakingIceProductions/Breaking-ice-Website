@@ -26,6 +26,10 @@ export function errorText(r: ApiResult) {
       return 'Passwords need at least 4 characters.'
     case 'set-not-empty':
       return 'That set still has photos. Choose where they should go first.'
+    case 'price':
+      return 'Enter a price per photo first.'
+    case 'order-moved':
+      return 'That request has already moved on. Refresh the page.'
     case 'confirm':
       return 'The title you typed doesn’t match.'
     case 'not-found':

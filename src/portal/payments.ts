@@ -8,6 +8,7 @@ import { portalEnv, portalReady, stripeReady } from './config'
 import { addActivity, getPortalSettings, portalClient } from './data'
 import { notifyJosh, paidEmail, sendEmail } from './email'
 import { methodLabel, type BankMethod } from './pay-methods'
+import type { OfficeClient } from '@/admin/types'
 import type { PortalPayment, PortalSettings } from './types'
 
 /**
@@ -19,9 +20,9 @@ import type { PortalPayment, PortalSettings } from './types'
  * marks it paid and records it in Zoho Books. Only clients with portalPayments on use this.
  */
 
-const FIELDS = `_id, projectId, clientId, kind, label, amount, gst, total, status, createdAt, paidAt, method, receiptUrl, cardFee, cardFeeGst, zohoInvoiceId, zohoInvoiceNumber, payLink,
+const FIELDS = `_id, projectId, clientId, kind, label, amount, gst, total, status, createdAt, paidAt, method, receiptUrl, cardFee, cardFeeGst, zohoInvoiceId, zohoInvoiceNumber, payLink, galleryId, galleryTitle,
   "slug": *[_type == "clientProject" && _id == ^.projectId][0].slug.current,
-  "projectTitle": *[_type == "clientProject" && _id == ^.projectId][0].title`
+  "projectTitle": coalesce(*[_type == "clientProject" && _id == ^.projectId][0].title, galleryTitle)`
 
 const cents = (n: number) => Math.round(n * 100)
 export const round2 = (n: number) => Math.round(n * 100) / 100
@@ -49,9 +50,9 @@ export const payReference = (p: PortalPayment) => p.zohoInvoiceNumber ?? `${p.pr
 /** What a payment is for, in Josh's notes: the project, or "monthly retainer" for a retainer invoice (no project). */
 const forWhat = (p: Pick<PortalPayment, 'kind' | 'projectTitle'>) => p.projectTitle ?? (p.kind === 'retainer' ? 'Monthly retainer' : 'Project')
 
-/** Where Josh opens a payment in the back office: the project's Money tab, or the client page for a retainer payment. */
-const adminLink = (p: Pick<PortalPayment, 'projectId' | 'clientId'>) =>
-  p.projectId ? `${SITE_URL}/admin/projects/${p.projectId}?tab=money` : `${SITE_URL}/admin/clients/${encodeURIComponent(p.clientId)}`
+/** Where Josh opens a payment in the back office: the project's Money tab, the gallery for photos, or the client page for a retainer payment. */
+const adminLink = (p: Pick<PortalPayment, 'projectId' | 'clientId' | 'galleryId'>) =>
+  p.projectId ? `${SITE_URL}/admin/projects/${p.projectId}?tab=money` : p.galleryId ? `${SITE_URL}/admin/galleries/${encodeURIComponent(p.galleryId)}#requests` : `${SITE_URL}/admin/clients/${encodeURIComponent(p.clientId)}`
 
 /** The project log, when there's a project (retainer payments have none). */
 const logFor = (p: Pick<PortalPayment, 'projectId'>, text: string, kind: string) => (p.projectId ? addLog(p.projectId, text, kind) : Promise.resolve())
@@ -86,10 +87,55 @@ export async function createPayment(p: { projectId: string; clientId: string; ki
 }
 
 /**
+ * Asks for money for photos picked in a sale gallery. There's no project: the payment belongs to the
+ * gallery. One per request (fixed id), so pressing the button twice can't ask twice.
+ */
+export async function createPhotoPayment(p: { orderId: string; clientId: string; galleryId: string; galleryTitle: string; count: number; amount: number }) {
+  const [settings, noGst] = await Promise.all([
+    getPortalSettings(),
+    portalClient.fetch<boolean | null>(`*[_id == $id][0].noGst`, { id: p.clientId }),
+  ])
+  const amount = round2(p.amount)
+  const gst = noGst ? 0 : gstFor(amount, settings)
+  const _id = `pay-photos-${p.orderId.replace(/[^\w]/g, '-')}`
+  const doc = {
+    _id, _type: 'portalPayment', clientId: p.clientId, galleryId: p.galleryId, galleryTitle: p.galleryTitle, kind: 'photos',
+    label: `${p.count} ${p.count === 1 ? 'photo' : 'photos'}`, amount, gst, total: round2(amount + gst), status: 'due', createdAt: new Date().toISOString(),
+  }
+  const created = (await portalClient.createIfNotExists(doc)) as unknown as PortalPayment
+  // Only clients who pay in the portal see payments there.
+  await portalClient.patch(p.clientId).set({ portalPayments: true }).commit()
+  let invoiced = false
+  try {
+    invoiced = Boolean(await linkZohoInvoice(created))
+  } catch (e) {
+    console.error('[portal] zoho invoice link failed', e)
+  }
+  return { payment: created, invoiced }
+}
+
+/** The draft invoice for a photo payment: same as a project's, but made out from the client alone. */
+async function linkPhotoInvoice(pay: PortalPayment) {
+  const client = await portalClient.fetch<OfficeClient | null>(`*[_type == "client" && _id == $id][0]{_id, organizationName, contacts[]{_key, name, email, role}, billingEmail, noGst}`, { id: pay.clientId })
+  if (!client) return
+  const title = pay.galleryTitle ?? 'Photos'
+  const inv = await createDraftInvoice(await ensureZohoContact(client), {
+    name: 'Photos',
+    description: `${title}: ${pay.label}`,
+    amount: pay.amount,
+    reference: `${title} · Photos ${pay._id.slice(-6)}`,
+    noTax: client.noGst,
+  })
+  await portalClient.patch(pay._id).set({ zohoInvoiceId: inv.invoice_id, ...(inv.invoice_number ? { zohoInvoiceNumber: inv.invoice_number } : {}) }).commit()
+  return inv.invoice_id
+}
+
+/**
  * Pairs a payment with its draft invoice in Zoho Books. Deposits and balances use the same
  * reference the back office uses when a project is booked or delivered, so they share one draft.
  */
 async function linkZohoInvoice(pay: PortalPayment) {
+  if (pay.kind === 'photos' && !pay.zohoInvoiceId) return (await zohoConnection()) ? linkPhotoInvoice(pay) : undefined
   // Retainer payments arrive with their Zoho invoice already (Zoho made it), so only project payments get here.
   if (pay.zohoInvoiceId || !pay.projectId || !(await zohoConnection())) return pay.zohoInvoiceId
   const project = await getProject(pay.projectId)
@@ -130,7 +176,7 @@ export async function markSent(pay: PortalPayment, method: BankMethod) {
     to: [portalEnv.replyTo],
     subject: `${pay.label} sent by ${methodLabel(method)}: ${forWhat(pay)}`,
     text: `${line}\n\nThe client says it's on its way. Once it's in, mark it paid in the back office (or it shows as paid when Zoho Books has it)${pay.kind === 'deposit' ? ', and the project moves to Booked' : ''}.\n\n${admin}`,
-    html: `<p>${esc(line)}</p><p>The client says it’s on its way. Once it’s in, mark it paid in the back office (or it shows as paid when Zoho Books has it)${pay.kind === 'deposit' ? ', and the project moves to Booked' : ''}.</p><p><a href="${admin}">Open ${pay.projectId ? 'the project' : 'the client'}</a></p>`,
+    html: `<p>${esc(line)}</p><p>The client says it’s on its way. Once it’s in, mark it paid in the back office (or it shows as paid when Zoho Books has it)${pay.kind === 'deposit' ? ', and the project moves to Booked' : ''}.</p><p><a href="${admin}">Open ${pay.projectId ? 'the project' : pay.galleryId ? 'the gallery' : 'the client'}</a></p>`,
   }).catch((e) => console.error('[portal] payment-sent email to Josh failed', e))
 }
 
@@ -317,7 +363,7 @@ async function announce(pay: PortalPayment, processing: boolean) {
       await sendEmail({
         to: [c.email],
         bcc: settings.copyTo ? [settings.copyTo] : undefined,
-        ...paidEmail({ name: c.name.split(' ')[0], projectTitle: pay.projectTitle ?? 'your project', org: client!.organizationName, label: pay.label, total: pay.total, processing, receiptUrl: pay.receiptUrl, portalUrl: `${SITE_URL}/portal/${pay.slug ?? ''}#billing`, signOff: settings.signOff }),
+        ...paidEmail({ name: c.name.split(' ')[0], projectTitle: pay.projectTitle ?? 'your project', org: client!.organizationName, label: pay.label, total: pay.total, processing, receiptUrl: pay.receiptUrl, portalUrl: pay.galleryId ? `${SITE_URL}/portal/galleries/${encodeURIComponent(pay.galleryId)}` : `${SITE_URL}/portal/${pay.slug ?? ''}#billing`, signOff: settings.signOff }),
       }, { kind: 'paid', projectId: pay.projectId, clientId: pay.clientId, summary: `${pay.label} · ${fmtCad(pay.total)}${processing ? ' (clearing)' : ''}` })
     }
   } catch (e) {

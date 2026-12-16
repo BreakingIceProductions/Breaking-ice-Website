@@ -3,17 +3,19 @@ import '../../../../css/admin-simple-b.css'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { crewCan, requireAdmin } from '@/admin/auth'
+import { fmtDate } from '@/admin/dates'
 import { adminSampleMode } from '@/admin/config'
 import { Breadcrumb } from '@/admin/ui/breadcrumb'
 import { listClients, listProjects } from '@/admin/data'
 import { folderUrl } from '@/galleries/drive'
 import { viewUrl } from '@/galleries/files'
-import { galleriesSampleMode, getGallery, listFavourites, listVisits } from '@/galleries/store'
+import { galleriesSampleMode, getGallery, listFavourites, listOrders, listVisits } from '@/galleries/store'
 import { formatBytes, galleryClientIds } from '@/galleries/types'
 import { DangerZone } from '@/galleries/ui/admin-copy'
 import { PhotoGrid, type AdminPhoto } from '@/galleries/ui/admin-grid'
 import { GalleryHeader } from '@/galleries/ui/admin-header'
 import { Activity, Favourites } from '@/galleries/ui/admin-insights'
+import { RequestsPanel, SalePanel } from '@/galleries/ui/admin-sale'
 import { SetsPanel } from '@/galleries/ui/admin-sets'
 import { DownloadsPanel, ExpiryPanel, MessagePanel } from '@/galleries/ui/admin-settings'
 import { SharePanel, type Recipient } from '@/galleries/ui/admin-share'
@@ -39,7 +41,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ id: st
     if (!crewCan(admin, g.projectId)) redirect('/admin/crew')
     return <CrewGallery g={g} />
   }
-  const [favs, visits, clients, projects] = await Promise.all([listFavourites(g._id), listVisits(g._id), listClients().catch(() => []), listProjects().catch(() => [])])
+  const [favs, visits, orders, clients, projects] = await Promise.all([listFavourites(g._id), listVisits(g._id), listOrders(g._id), listClients().catch(() => []), listProjects().catch(() => [])])
   const ro = Boolean(admin.viewOnly)
 
   const firstSet = g.sets[0]?._key ?? ''
@@ -74,6 +76,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ id: st
     >
       <SharePanel id={g._id} title={g.title} status={g.status} shareOn={g.share.on} shareUrl={shareUrl} hasPassword={Boolean(g.share.passwordHash)} expiresOn={g.expiresOn} recipients={recipients} ro={ro} />
       <ExpiryPanel id={g._id} title={g.title} expiresOn={g.expiresOn} shareUrl={shareUrl} canLink={canLink} recipients={recipients} ro={ro} />
+      <SalePanel id={g._id} sale={g.sale} ro={ro} />
       <DownloadsPanel id={g._id} downloads={g.downloads} ro={ro} />
       <MessagePanel id={g._id} message={g.message} ro={ro} />
       <SetsPanel id={g._id} sets={g.sets} counts={counts} ro={ro} />
@@ -106,13 +109,15 @@ export default async function GalleryPage({ params }: { params: Promise<{ id: st
         settings={settings}
       />
 
+      {(g.sale?.on || orders.length > 0) && <RequestsPanel id={g._id} title={g.title} portalUrl={`${SITE_URL}/portal/galleries/${encodeURIComponent(g._id)}`} orders={orders.map((o) => ({ ...o, when: fmtDate(o.createdAt, 'time') }))} photos={photos} ro={ro} />}
+
       <div className="ga-main">
-        <Uploader id={g._id} sets={g.sets} sample={Boolean(g.sample)} ro={ro} startOpen={!g.photos.length} />
+        <Uploader id={g._id} sets={g.sets} sample={Boolean(g.sample)} ro={ro} forSale={Boolean(g.sale?.on)} startOpen={!g.photos.length} />
         <PhotoGrid id={g._id} sets={g.sets} photos={photos} coverKey={g.coverKey} ro={ro} />
       </div>
 
       <div className="ga-insights">
-        <Favourites favs={favs} photos={photos} />
+        <Favourites favs={favs} selling={Boolean(g.sale?.on)} photos={photos} />
         <Activity visits={visits} photos={photos} sets={g.sets} />
       </div>
     </div>
@@ -143,7 +148,7 @@ function CrewGallery({ g }: { g: NonNullable<Awaited<ReturnType<typeof getGaller
       </header>
       <p className="small muted m0">Josh shares the gallery with the client when it’s ready.</p>
       <div className="ga-main">
-        <Uploader id={g._id} sets={g.sets} sample={Boolean(g.sample)} ro={false} startOpen={!g.photos.length} />
+        <Uploader id={g._id} sets={g.sets} sample={Boolean(g.sample)} ro={false} forSale={Boolean(g.sale?.on)} startOpen={!g.photos.length} />
         <PhotoGrid id={g._id} sets={g.sets} photos={photos} coverKey={g.coverKey} ro={false} canRemove={false} />
       </div>
       <SetsPanel id={g._id} sets={g.sets} counts={counts} ro={false} />

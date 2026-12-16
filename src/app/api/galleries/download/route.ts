@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
-import { isDenied, resolveGallery, statsWho } from '@/galleries/access'
+import { boughtKeys, isDenied, resolveGallery, statsWho } from '@/galleries/access'
 import { mimeOf, originalStream } from '@/galleries/drive'
 import { downloadName, downloadUrl } from '@/galleries/files'
 import { recordDownload } from '@/galleries/store'
+import { openDownloads } from '@/galleries/types'
 import { json } from '@/portal/http'
 
 export const runtime = 'nodejs'
@@ -21,8 +22,10 @@ export async function GET(req: Request) {
 
   const r = await resolveGallery(q.get('via'), q.get('ref'), req)
   if (isDenied(r)) return json({ error: r.denied }, 404)
-  if (!r.gallery.downloads[size]) return json({ error: 'not-allowed' }, 403)
   const photo = r.gallery.photos.find((p) => p._key === q.get('key'))
+  // In a sale gallery only the full-size file of a photo this client has paid for opens.
+  const allowed = openDownloads(r.gallery)[size] || (size === 'full' && photo && (await boughtKeys(r)).has(photo._key))
+  if (!allowed) return json({ error: 'not-allowed' }, 403)
   if (!photo) return json({ error: 'not-found' }, 404)
 
   const who = statsWho(r)
