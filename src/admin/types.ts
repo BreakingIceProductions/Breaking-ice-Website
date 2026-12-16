@@ -181,4 +181,5 @@ export type CrewBrief = {
   references?: { _key: string; title?: string; url?: string; note?: string }[]
   steps?: { _key: string; title?: string; detail?: string; due?: string }[]
   sections?: { _key: string; heading?: string; body?: string }[]
+  guide?: { _key: string; title?: string; where?: string; body?: string; tips?: string; checkpoint?: string }[]
 }

@@ -192,23 +192,166 @@ function Walkthrough({ id, body }: { id: string; body: string }) {
 }
 
 /** The editor's brief on a contractor's project card. `preview` (Josh looking) shows the ticks without changing them. */
+/** Splits the brief into cards: each "## Heading" line starts a new one. */
+function cardsOf(text: string): { heading?: string; body: string }[] {
+  const out: { heading?: string; body: string }[] = []
+  let cur: { heading?: string; lines: string[] } = { lines: [] }
+  for (const line of text.split('\n')) {
+    const m = /^##\s+(.+)/.exec(line)
+    if (m) {
+      if (cur.heading || cur.lines.join('').trim()) out.push({ heading: cur.heading, body: cur.lines.join('\n').trim() })
+      cur = { heading: m[1].trim(), lines: [] }
+    } else cur.lines.push(line)
+  }
+  if (cur.heading || cur.lines.join('').trim()) out.push({ heading: cur.heading, body: cur.lines.join('\n').trim() })
+  return out
+}
+
+/** Remembers a number in this browser, per project. */
+function useStored(key: string, fallback: number) {
+  const [v, setV] = useState(fallback)
+  useEffect(() => {
+    const n = Number(localStorage.getItem(key))
+    if (Number.isFinite(n) && localStorage.getItem(key) !== null) setV(n)
+  }, [key])
+  const set = (n: number) => {
+    setV(n)
+    try {
+      localStorage.setItem(key, String(n))
+    } catch {}
+  }
+  return [v, set] as const
+}
+
+/** The walkthrough: one step per page, the instruction on the left, its tips on the right, arrows below. */
+function Guide({ projectId, guide, at, setAt, onClose }: { projectId: string; guide: CrewBriefView['guide']; at: number; setAt: (n: number) => void; onClose: () => void }) {
+  const i = Math.min(Math.max(at, 0), guide.length - 1)
+  const g = guide[i]
+  const prev = guide[i - 1]
+  const next = guide[i + 1]
+  const top = () => document.getElementById(`cb-${projectId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const go = (n: number) => {
+    setAt(n)
+    top()
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
+      if (e.key === 'ArrowRight' && i + 1 < guide.length) setAt(i + 1)
+      if (e.key === 'ArrowLeft' && i > 0) setAt(i - 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [i, guide.length, setAt])
+
+  return (
+    <div className="cb-guide">
+      <div className="cb-guide-top">
+        <button type="button" className="cb-link" onClick={onClose}>
+          ← Back to overview
+        </button>
+        <span className="cb-guide-count">
+          Step {i + 1} <span className="muted">of {guide.length}</span>
+        </span>
+      </div>
+      <div className="cb-bar" aria-hidden>
+        <span style={{ width: `${((i + 1) / guide.length) * 100}%` }} />
+      </div>
+
+      <div className="cb-guide-grid">
+        <article className="cb-do" aria-live="polite">
+          {g.where && <span className="cb-eyebrow">{g.where}</span>}
+          <h3 className="cb-do-title">{g.title}</h3>
+          <BriefText text={g.body} />
+          {g.checkpoint && (
+            <div className="cb-checkpoint">
+              <span className="cb-checkpoint-icon" aria-hidden>
+                ⬆
+              </span>
+              <div>
+                <strong>Checkpoint</strong>
+                <p>{g.checkpoint}</p>
+              </div>
+            </div>
+          )}
+        </article>
+
+        <aside className="cb-tips" aria-label="Tips for this step">
+          <div className="cb-tips-card">
+            <span className="cb-tips-head">
+              <span className="cb-bulb" aria-hidden>
+                ✦
+              </span>
+              Tips for this step
+            </span>
+            {g.tips ? <BriefText text={g.tips} /> : <p className="muted m0">Nothing extra here. Take your time.</p>}
+          </div>
+          <p className="cb-stuck">
+            <strong>Stuck?</strong> Ask Claude to explain any word or menu you don’t know.
+          </p>
+        </aside>
+      </div>
+
+      <nav className="cb-arrows" aria-label="Walkthrough steps">
+        <button type="button" className="cb-arrow" onClick={() => go(i - 1)} disabled={!prev} aria-label={prev ? `Back to step ${i}: ${prev.title}` : 'Back'}>
+          <span className="cb-arrow-icon" aria-hidden>
+            ←
+          </span>
+          <span className="cb-arrow-label">
+            <span className="muted small">Back</span>
+            <span>{prev ? prev.title : ' '}</span>
+          </span>
+        </button>
+        <div className="cb-dots">
+          {guide.map((x, n) => (
+            <button key={x.key} type="button" className={n === i ? 'is-on' : n < i ? 'is-past' : ''} onClick={() => go(n)} aria-label={`Step ${n + 1}: ${x.title}`} aria-current={n === i ? 'step' : undefined} />
+          ))}
+        </div>
+        {next ? (
+          <button type="button" className="cb-arrow cb-arrow-next" onClick={() => go(i + 1)} aria-label={`Next, step ${i + 2}: ${next.title}`}>
+            <span className="cb-arrow-label">
+              <span className="small cb-next-word">Next</span>
+              <span>{next.title}</span>
+            </span>
+            <span className="cb-arrow-icon" aria-hidden>
+              →
+            </span>
+          </button>
+        ) : (
+          <button type="button" className="cb-arrow cb-arrow-next" onClick={onClose}>
+            <span className="cb-arrow-label">
+              <span className="small cb-next-word">All done</span>
+              <span>Back to overview</span>
+            </span>
+            <span className="cb-arrow-icon" aria-hidden>
+              ✓
+            </span>
+          </button>
+        )}
+      </nav>
+    </div>
+  )
+}
+
 /**
- * The editor's brief on a contractor's project card, as pages: an overview first (the brief, the
- * reference videos and every milestone at a glance), then one milestone at a time in detail, with
- * the tips and the Resolve how-to beside it. `preview` (Josh looking) shows the ticks without changing them.
+ * The editor's brief on a contractor's project card. An overview first (the job, the reference
+ * videos, the milestones to tick off), then the walkthrough one step per page.
+ * `preview` (Josh looking) shows the ticks without changing them.
  */
 export function CrewBrief({ projectId, brief, preview }: { projectId: string; brief: CrewBriefView; preview?: boolean }) {
   const [done, setDone] = useState(() => new Set(brief.steps.filter((s) => s.done).map((s) => s.key)))
   const [msg, setMsg] = useState('')
-  // -1 is the overview; 0..n-1 are the milestones.
-  const [page, setPage] = useState(-1)
-  const [tab, setTab] = useState(() => Math.max(0, brief.sections.findIndex((x) => /tip/i.test(x.heading))))
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useStored(`cb-guide-${projectId}`, 0)
   const steps = brief.steps
-  const firstOpen = steps.findIndex((s) => !done.has(s.key))
   const count = steps.filter((s) => done.has(s.key)).length
+  const nextMilestone = steps.findIndex((s) => !done.has(s.key))
+  const guide = brief.guide
 
   async function toggle(key: string, on: boolean) {
-    if (preview) return false
+    if (preview) return
     const before = done
     const next = new Set(done)
     if (on) next.add(key)
@@ -223,157 +366,124 @@ export function CrewBrief({ projectId, brief, preview }: { projectId: string; br
     if (!r?.ok) {
       setDone(before)
       setMsg('That didn’t save. Try again.')
-      return false
     }
-    return true
   }
 
-  const go = (n: number) => {
-    setPage(n)
-    setMsg('')
-    if (typeof window !== 'undefined') document.getElementById(`cb-${projectId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const show = (v: boolean) => {
+    setOpen(v)
+    document.getElementById(`cb-${projectId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  async function finish(i: number) {
-    const ok = await toggle(steps[i].key, true)
-    if (ok || preview) go(i + 1 < steps.length ? i + 1 : -1)
+  if (open && guide.length) {
+    return (
+      <div className="cb" id={`cb-${projectId}`}>
+        <Guide projectId={projectId} guide={guide} at={at} setAt={setAt} onClose={() => show(false)} />
+      </div>
+    )
   }
 
-  const step = page >= 0 ? steps[page] : undefined
-  const isDone = step ? done.has(step.key) : false
+  const cards = brief.intro ? cardsOf(brief.intro) : []
+  const resume = Math.min(Math.max(at, 0), Math.max(guide.length - 1, 0))
 
   return (
     <div className="cb" id={`cb-${projectId}`}>
-      {steps.length > 0 && (
-        <nav className="cb-stepper" aria-label="Brief pages">
-          <button type="button" className={page === -1 ? 'is-on' : ''} onClick={() => go(-1)}>
-            Overview
+      <div className="cb-start">
+        {guide.length > 0 && (
+          <button type="button" className="cb-start-main" onClick={() => show(true)}>
+            <span className="cb-eyebrow">{at > 0 ? 'Pick up where you left off' : 'Start here'}</span>
+            <strong>{at > 0 ? `Step ${resume + 1}: ${guide[resume].title}` : 'Open the step-by-step walkthrough'}</strong>
+            <span className="small muted">
+              {guide.length} short steps in DaVinci Resolve, one at a time{at > 0 ? '' : ', with tips for each'}
+            </span>
+            <span className="cb-start-go" aria-hidden>
+              →
+            </span>
           </button>
-          {steps.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              className={`${page === i ? 'is-on' : ''}${done.has(s.key) ? ' is-done' : ''}${i === firstOpen ? ' is-now' : ''}`}
-              onClick={() => go(i)}
-              aria-label={`Step ${i + 1}: ${s.title}${done.has(s.key) ? ' (done)' : ''}`}
-            >
-              {done.has(s.key) ? '✓' : i + 1}
-            </button>
-          ))}
-          <span className="cb-stepper-count small muted">
-            {count} of {steps.length} done
-          </span>
-        </nav>
-      )}
-
-      {page === -1 ? (
-        <div className="cb-overview">
-          <div className="cb-hero">
-            <div className="cb-ring" style={{ ['--pct' as string]: `${steps.length ? (count / steps.length) * 100 : 0}%` }} aria-hidden>
+        )}
+        {steps.length > 0 && (
+          <div className="cb-start-side">
+            <div className="cb-ring" style={{ ['--pct' as string]: `${(count / steps.length) * 100}%` }} aria-hidden>
               <span>
                 {count}/{steps.length}
               </span>
             </div>
             <div className="stack min0 gap-1">
-              <span className="cb-eyebrow">{firstOpen >= 0 ? (count ? 'Pick up where you left off' : 'Start here') : 'All steps done'}</span>
-              <strong className="cb-hero-title">{firstOpen >= 0 ? `Step ${firstOpen + 1}: ${steps[firstOpen].title}` : 'Nice work. Josh will take it from here.'}</strong>
+              <span className="cb-eyebrow">Milestones</span>
+              <span className="small">{nextMilestone >= 0 ? `Next: ${steps[nextMilestone].title}` : 'All done'}</span>
             </div>
-            {firstOpen >= 0 && (
-              <button type="button" className="cb-btn" onClick={() => go(firstOpen)}>
-                {count ? 'Continue' : 'Start step 1'} →
-              </button>
-            )}
           </div>
+        )}
+      </div>
 
-          {brief.intro && (
-            <section className="stack gap-2">
-              <h3 className="cb-h">The brief</h3>
-              <BriefText text={brief.intro} />
-            </section>
-          )}
-
-          {brief.references.length > 0 && (
-            <section className="stack gap-2">
-              <h3 className="cb-h">Watch these first</h3>
-              <div className="cb-refs">
-                {brief.references.map((r, i) => (
-                  <Reference key={r.key} r={r} n={i + 1} />
-                ))}
+      {cards.length > 0 && (
+        <div className="cb-cards">
+          {cards.map((c, n) =>
+            !c.heading && c.body.startsWith('>') ? (
+              <div key={n} className="cb-info-wide">
+                <BriefText text={c.body} />
               </div>
-            </section>
+            ) : (
+              <section key={n} className={`cb-info${!c.heading ? ' cb-info-lead' : ''}`}>
+                {c.heading && <h3 className="cb-h">{c.heading}</h3>}
+                <BriefText text={c.body} />
+              </section>
+            ),
           )}
+        </div>
+      )}
 
-          {steps.length > 0 && (
-            <section className="stack gap-2">
-              <h3 className="cb-h">The steps at a glance</h3>
-              <ol className="cb-glance">
-                {steps.map((s, i) => (
-                  <li key={s.key} className={`${done.has(s.key) ? 'is-done' : ''}${i === firstOpen ? ' is-now' : ''}`}>
-                    <button type="button" onClick={() => go(i)}>
-                      <span className="cb-dot" aria-hidden>{done.has(s.key) ? '✓' : i + 1}</span>
+      {brief.references.length > 0 && (
+        <section className="cb-block">
+          <h3 className="cb-h">Watch these first</h3>
+          <div className="cb-refs">
+            {brief.references.map((r, n) => (
+              <Reference key={r.key} r={r} n={n + 1} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {steps.length > 0 && (
+        <section className="cb-block">
+          <h3 className="cb-h">
+            Milestones <span className="cb-h-note">Tick each one off when it’s uploaded to the review room</span>
+          </h3>
+          <ol className="cb-miles">
+            {steps.map((s, n) => {
+              const isDone = done.has(s.key)
+              return (
+                <li key={s.key} className={`${isDone ? 'is-done' : ''}${n === nextMilestone ? ' is-now' : ''}`}>
+                  <label>
+                    <input type="checkbox" checked={isDone} disabled={preview} onChange={(e) => toggle(s.key, e.target.checked)} />
+                    <span className="cb-dot" aria-hidden>
+                      {isDone ? '✓' : n + 1}
+                    </span>
+                    <span className="cb-miles-text">
                       <strong>{s.title}</strong>
-                      <span className="small muted">{s.due ? `Due ${fmtDay(s.due)}` : done.has(s.key) ? 'Done' : i === firstOpen ? 'Up next' : ''}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </section>
+                      {s.detail && <span className="small muted">{s.detail}</span>}
+                    </span>
+                    {s.due && <span className="small muted">Due {fmtDay(s.due)}</span>}
+                  </label>
+                </li>
+              )
+            })}
+          </ol>
+          {msg && (
+            <p className="small m0" role="alert">
+              {msg}
+            </p>
           )}
-        </div>
-      ) : step ? (
-        <div className="cb-focus">
-          <article className="cb-card">
-            <span className="cb-eyebrow">
-              Step {page + 1} of {steps.length}
-              {isDone ? ' · done' : ''}
-            </span>
-            <h3 className="cb-card-title">{step.title}</h3>
-            {step.due && <span className="small muted">Due {fmtDay(step.due)}</span>}
-            {step.detail && <BriefText text={step.detail} />}
-            {msg && (
-              <p className="small m0" role="alert">
-                {msg}
-              </p>
-            )}
-            <div className="cb-card-nav">
-              <button type="button" className="cb-btn-quiet" onClick={() => go(page - 1)}>
-                ← {page === 0 ? 'Overview' : 'Back'}
-              </button>
-              {isDone ? (
-                <>
-                  <button type="button" className="cb-btn-quiet" disabled={preview} onClick={() => toggle(step.key, false)}>
-                    Not done yet
-                  </button>
-                  <button type="button" className="cb-btn" onClick={() => go(page + 1 < steps.length ? page + 1 : -1)}>
-                    {page + 1 < steps.length ? 'Next step →' : 'Back to overview'}
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="cb-btn" onClick={() => finish(page)} title={preview ? 'Thomas ticks this; your preview just moves on' : undefined}>
-                  {page + 1 < steps.length ? 'Done, next step →' : 'Done, finish'}
-                </button>
-              )}
-            </div>
-          </article>
+        </section>
+      )}
 
-          {brief.sections.length > 0 && (
-            <aside className="cb-side" aria-label="Tips and how-tos">
-              <div className="cb-tabs" role="tablist">
-                {brief.sections.map((x, i) => (
-                  <button key={x.key} type="button" role="tab" aria-selected={tab === i} className={tab === i ? 'is-on' : ''} onClick={() => setTab(i)}>
-                    {x.heading}
-                  </button>
-                ))}
-              </div>
-              {brief.sections[tab] && (
-                <div role="tabpanel" className="cb-panel">
-                  <Walkthrough key={brief.sections[tab].key} id={`${projectId}-${brief.sections[tab].key}`} body={brief.sections[tab].body} />
-                </div>
-              )}
-            </aside>
-          )}
-        </div>
-      ) : null}
+      {brief.sections.map((x) => (
+        <details key={x.key} className="cb-more">
+          <summary>{x.heading}</summary>
+          <div className="cb-more-body">
+            <Walkthrough id={`${projectId}-${x.key}`} body={x.body} />
+          </div>
+        </details>
+      ))}
     </div>
   )
 }

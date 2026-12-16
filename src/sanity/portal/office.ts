@@ -147,6 +147,26 @@ export const officeFields = [
         ],
       }),
       defineField({
+        name: 'guide',
+        title: 'Walkthrough (one page per step)',
+        description: 'The how-to, one step per page: the instruction on the left, tips on the right, arrows to move on. Their place in it is kept in their browser.',
+        type: 'array',
+        of: [
+          defineArrayMember({
+            type: 'object',
+            name: 'crewGuideStep',
+            fields: [
+              defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
+              defineField({ name: 'where', title: 'Where in Resolve (optional)', description: 'e.g. “Media page”', type: 'string' }),
+              defineField({ name: 'body', title: 'What to do', type: 'text', rows: 8 }),
+              defineField({ name: 'tips', title: 'Tips', description: 'One tip per line starting “- ”.', type: 'text', rows: 5 }),
+              defineField({ name: 'checkpoint', title: 'Checkpoint (optional)', description: 'Shown as a stop sign at the end of the step, e.g. “Upload your radio edit to the review room.”', type: 'string' }),
+            ],
+            preview: { select: { title: 'title', subtitle: 'where' } },
+          }),
+        ],
+      }),
+      defineField({
         name: 'sections',
         title: 'Sections (how-tos and tips)',
         type: 'array',
