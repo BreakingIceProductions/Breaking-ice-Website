@@ -71,3 +71,35 @@
 .admin .cb-walk li.is-now label { background: color-mix(in srgb, var(--a-accent) 10%, transparent); }
 .admin .cb-walk li.is-now .cb-walk-n { border-color: var(--a-accent); color: var(--a-accent-text); }
 .admin .cb-walk-t { padding-top: 3px; }
+
+/* Pages: overview, then one step at a time */
+.admin .cb { scroll-margin-top: 90px; }
+.admin .cb-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin .cb-stepper button { min-width: 34px; height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--a-hairline-strong); background: none; color: inherit; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.admin .cb-stepper button.is-done { background: color-mix(in srgb, var(--a-accent) 18%, transparent); border-color: color-mix(in srgb, var(--a-accent) 50%, transparent); color: var(--a-accent-text); }
+.admin .cb-stepper button.is-now { border-color: var(--a-accent); color: var(--a-accent-text); }
+.admin .cb-stepper button.is-on { background: var(--a-sel); color: var(--a-on-sel); border-color: var(--a-sel); }
+.admin .cb-stepper-count { margin-left: auto; }
+.admin .cb-overview { display: flex; flex-direction: column; gap: 22px; }
+.admin button.cb-btn { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.admin .cb-btn-quiet { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a-hairline-strong); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.admin .cb-btn-quiet:disabled { opacity: .5; cursor: default; }
+
+.admin .cb-glance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.admin .cb-glance button { width: 100%; display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 12px; padding: 6px 10px 6px 6px; border: 1px solid transparent; border-radius: var(--a-radius-in); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.admin .cb-glance button:hover { background: var(--a-tint); }
+.admin .cb-glance li.is-done .cb-dot { background: var(--a-accent); border-color: var(--a-accent); color: #fff; }
+.admin .cb-glance li.is-done strong { opacity: .55; }
+.admin .cb-glance li.is-now button { border-color: color-mix(in srgb, var(--a-accent) 45%, transparent); background: var(--a-page); }
+.admin .cb-glance li.is-now .cb-dot { border-color: var(--a-accent); color: var(--a-accent-text); }
+
+.admin .cb-focus { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .admin .cb-focus { grid-template-columns: 1fr; } }
+.admin .cb-card { display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: var(--a-radius); background: var(--a-page); border: 1px solid color-mix(in srgb, var(--a-accent) 40%, transparent); }
+.admin .cb-card-title { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+.admin .cb-card .cb-text { font-size: 1.02rem; line-height: 1.6; }
+.admin .cb-card-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--a-hairline); }
+.admin .cb-card-nav > :first-child { margin-right: auto; }
+.admin .cb-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+.admin .cb-side .cb-panel { padding: 14px; }
+.admin .cb-side .cb-tabs button { min-height: 30px; padding: 0 12px; font-size: 13px; }
