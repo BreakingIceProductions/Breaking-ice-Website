@@ -21,7 +21,8 @@ export type CrewDate = { key: string; projectId: string; projectTitle: string; o
 export type CrewStep = { key: string; title: string; detail?: string; due?: string; done: boolean }
 export type CrewSection = { key: string; heading: string; body: string }
 export type CrewReference = { key: string; title: string; url: string; note?: string }
-export type CrewBriefView = { intro?: string; references: CrewReference[]; steps: CrewStep[]; sections: CrewSection[] }
+export type CrewGuideStep = { key: string; title: string; where?: string; body: string; tips?: string; checkpoint?: string }
+export type CrewBriefView = { intro?: string; references: CrewReference[]; steps: CrewStep[]; guide: CrewGuideStep[]; sections: CrewSection[] }
 export type CrewProject = { id: string; title: string; org: string; stage: string; archived: boolean; startDate?: string; brief?: CrewBriefView; dates: CrewDate[]; versions: CrewVersion[]; galleries: CrewGallery[] }
 
 const decode = (v: string) => {
@@ -61,8 +62,11 @@ function briefOf(p: OfficeProject): CrewBriefView | undefined {
     .filter((r) => r?._key && r.title && typeof r.url === 'string' && r.url.startsWith('https://'))
     .map((r) => ({ key: r._key, title: r.title as string, url: r.url as string, ...(r.note && { note: r.note }) }))
   const intro = b.intro?.trim()
-  if (!intro && !references.length && !steps.length && !sections.length) return undefined
-  return { ...(intro && { intro }), references, steps, sections }
+  const guide = (b.guide ?? [])
+    .filter((g) => g?._key && g.title)
+    .map((g) => ({ key: g._key, title: g.title as string, body: g.body ?? '', ...(g.where && { where: g.where }), ...(g.tips && { tips: g.tips }), ...(g.checkpoint && { checkpoint: g.checkpoint }) }))
+  if (!intro && !references.length && !steps.length && !guide.length && !sections.length) return undefined
+  return { ...(intro && { intro }), references, steps, guide, sections }
 }
 
 /** The video versions, newest first, each linked to its review room when it has one. */
