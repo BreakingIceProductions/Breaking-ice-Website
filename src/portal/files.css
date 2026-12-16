@@ -295,3 +295,13 @@ span.fx-tchev { cursor: default; }
 .fx-dialog::backdrop { background: rgb(0 0 0 / .6); }
 .fx-toast { position: absolute; z-index: 50; left: 50%; bottom: 16px; transform: translateX(-50%); pointer-events: none; }
 .fx-toast span { display: block; padding: 10px 16px; border-radius: 999px; background: var(--fx-text); color: #18202f; font-weight: 600; font-size: 13px; box-shadow: 0 10px 30px rgb(0 0 0 / .4); max-width: min(560px, 90vw); text-align: center; }
+
+/* ── Clients page: clients and projects as folder cards, then a project's Files grid ── */
+.fxc-grid { padding: 0 16px; }
+.fxc-initials { font-size: 40px; font-weight: 700; letter-spacing: .04em; color: var(--fx-copper-text); }
+.fxc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.fxc-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
+.fxc-crumbs button { background: none; border: 0; padding: 4px 2px; cursor: pointer; font: inherit; font-weight: 600; color: inherit; opacity: .7; }
+.fxc-crumbs button:hover { opacity: 1; text-decoration: underline; }
+.fxc-crumbs [aria-current='page'] { font-weight: 700; }
+.fxc-crumbs span[aria-hidden] { opacity: .45; }

@@ -5,12 +5,11 @@ import '../../../css/admin-simple-b.css'
 import '../../../css/admin-simple-c.css'
 import { Suspense } from 'react'
 import { requireAdmin } from '@/admin/auth'
-import { adminSampleMode } from '@/admin/config'
-import { r2Ready } from '@/portal/r2'
 import { listClients } from '@/admin/data'
 import { isSalesStage, prospectIds } from '@/admin/lead'
 import { stageTitle } from '@/admin/stages'
-import { AdminLibrary, type LibProject } from '@/admin/ui/library'
+import type { LibProject } from '@/admin/ui/library'
+import { ClientsFiles } from '@/admin/ui/clients-files'
 import { ClientsTabs } from '@/admin/ui/clients-tabs'
 
 export const metadata = { title: 'Clients' }
@@ -22,11 +21,11 @@ type Props = { searchParams: Promise<{ at?: string | string[] }> }
  * are leads of real clients. A link straight to one (a lead card's "Add a document") still opens it.
  */
 export default async function Clients({ searchParams }: Props) {
-  await requireAdmin()
+  const admin = await requireAdmin()
   const [all, sp] = await Promise.all([listClients(), searchParams])
   const at = (Array.isArray(sp.at) ? sp.at[0] : sp.at ?? '').split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x) } catch { return x } })
   const prospects = prospectIds(all.flatMap((c) => c.projects))
-  const asked = (clientId: string, p?: { slug?: string; _id: string }) => at[0] === clientId && (!p || at[1] === p.slug || at[1] === p._id)
+  const asked = (clientId: string, p?: { slug?: string; _id: string }) => at[0] === clientId && (!p || (Boolean(at[1]) && (at[1] === p.slug || at[1] === p._id)))
   const clients = all
     .filter((c) => !prospects.has(c._id) || asked(c._id))
     .map((c) => ({ ...c, projects: c.projects.filter((p) => !isSalesStage(p.pipelineStage) || asked(c._id, p)) }))
@@ -57,10 +56,10 @@ export default async function Clients({ searchParams }: Props) {
       </header>
       <div className="sc-clients">
       <Suspense>
-        <AdminLibrary
+        <ClientsFiles
           clients={clients.map((c) => ({ _id: c._id, organizationName: c.organizationName, contacts: c.contacts }))}
           projects={projects}
-          reviewUpload={r2Ready() || adminSampleMode()}
+          readOnly={Boolean(admin.viewOnly)}
         />
       </Suspense>
       </div>
