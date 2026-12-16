@@ -25,7 +25,7 @@ const officeId = (projectId: string) => `bo-state-${projectId}`
 const key = () => randomBytes(6).toString('hex')
 
 const FIELDS = `_id, _updatedAt, title, "slug": slug.current, startDate, status, stage, nextStep, deliverables, links, driveFolderId,
-  pipelineStage, archived, hiddenFromClient, declinedAt, projectType, region, quoteAmount, depositAmount, quoteUrl, milestones, schedule, crew, retainer,
+  pipelineStage, archived, hiddenFromClient, declinedAt, projectType, region, quoteAmount, depositAmount, quoteUrl, milestones, schedule, crew, crewBrief, retainer,
   "client": client->{_id, organizationName, contacts[]{_key, name, email, role, getsEmails}, billingEmail, driveFolderId, portalPayments, noGst},
   "portalState": *[_id == "portal-state-" + ^._id][0]{ deliverables, "activity": activity[0...20] },
   "reviewOpen": *[_type == "reviewComment" && project._ref == ^._id && !defined(parent) && !defined(room) && done != true && author.kind != "admin"]{"k": deliverableKey, "v": version},

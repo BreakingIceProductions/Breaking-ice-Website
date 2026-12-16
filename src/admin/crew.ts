@@ -15,7 +15,10 @@ import type { OfficeProject } from './types'
 export type CrewVersion = { key: string; title: string; label: string; status: string; date?: string; reviewHref?: string; note?: string }
 export type CrewGallery = { id: string; title: string; date?: string; count: number }
 export type CrewDate = { key: string; projectId: string; projectTitle: string; org: string; kind: 'shoot' | 'travel' | 'meeting' | 'other' | 'milestone'; label: string; start: string; end?: string; time?: string; location?: string }
-export type CrewProject = { id: string; title: string; org: string; stage: string; archived: boolean; startDate?: string; dates: CrewDate[]; versions: CrewVersion[]; galleries: CrewGallery[] }
+export type CrewStep = { key: string; title: string; detail?: string; due?: string; done: boolean }
+export type CrewSection = { key: string; heading: string; body: string }
+export type CrewBriefView = { intro?: string; steps: CrewStep[]; sections: CrewSection[] }
+export type CrewProject = { id: string; title: string; org: string; stage: string; archived: boolean; startDate?: string; brief?: CrewBriefView; dates: CrewDate[]; versions: CrewVersion[]; galleries: CrewGallery[] }
 
 const decode = (v: string) => {
   try {
@@ -39,6 +42,20 @@ function datesOf(p: OfficeProject): CrewDate[] {
     if (day) out.push({ ...base, key: `m-${m.key}`, kind: 'milestone', label: m.label, start: day })
   }
   return out.sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** The editor's brief, with which steps are ticked. Undefined when Josh hasn't written one. */
+function briefOf(p: OfficeProject): CrewBriefView | undefined {
+  const b = p.crewBrief
+  if (!b) return undefined
+  const done = new Set(p.office.crewDone ?? [])
+  const steps = (b.steps ?? [])
+    .filter((st) => st?._key && st.title)
+    .map((st) => ({ key: st._key, title: st.title as string, ...(st.detail && { detail: st.detail }), ...(st.due && { due: st.due }), done: done.has(st._key) }))
+  const sections = (b.sections ?? []).filter((x) => x?._key && x.heading).map((x) => ({ key: x._key, heading: x.heading as string, body: x.body ?? '' }))
+  const intro = b.intro?.trim()
+  if (!intro && !steps.length && !sections.length) return undefined
+  return { ...(intro && { intro }), steps, sections }
 }
 
 /** The video versions, newest first, each linked to its review room when it has one. */
@@ -70,6 +87,7 @@ export async function crewProjects(s: AdminSession): Promise<CrewProject[]> {
       stage: stageTitle(p.pipelineStage),
       archived: Boolean(p.archived),
       ...(p.startDate && { startDate: p.startDate }),
+      brief: briefOf(p),
       dates: datesOf(p),
       versions: versionsOf(p),
       galleries: galleries.filter((g) => g.projectId === p._id).map((g) => ({ id: g._id, title: g.title, ...(g.date && { date: g.date }), count: g.count })),

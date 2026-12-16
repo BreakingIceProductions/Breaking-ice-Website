@@ -104,6 +104,46 @@ export const officeFields = [
     ],
   }),
   defineField({
+    name: 'crewBrief',
+    title: 'Brief for the editor',
+    description: 'Shown to the contractors assigned to this project on their My projects page, and nowhere else. Steps get a tick box they can check off; sections are for how-tos and tips. In any text, a line starting “- ” is a bullet, “1. ” is a numbered step, and **double stars** make bold.',
+    type: 'object',
+    group: G,
+    fields: [
+      defineField({ name: 'intro', title: 'The brief', type: 'text', rows: 6 }),
+      defineField({
+        name: 'steps',
+        title: 'Steps (milestones)',
+        type: 'array',
+        of: [
+          defineArrayMember({
+            type: 'object',
+            name: 'crewStep',
+            fields: [
+              defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
+              defineField({ name: 'detail', type: 'text', rows: 3 }),
+              defineField({ name: 'due', title: 'Due (optional)', type: 'date' }),
+            ],
+            preview: { select: { title: 'title', subtitle: 'due' } },
+          }),
+        ],
+      }),
+      defineField({
+        name: 'sections',
+        title: 'Sections (how-tos and tips)',
+        type: 'array',
+        of: [
+          defineArrayMember({
+            type: 'object',
+            name: 'crewSection',
+            fields: [defineField({ name: 'heading', type: 'string', validation: (r) => r.required() }), defineField({ name: 'body', type: 'text', rows: 12 })],
+            preview: { select: { title: 'heading' } },
+          }),
+        ],
+      }),
+    ],
+  }),
+  defineField({
     name: 'retainer',
     title: 'Retainer',
     type: 'object',
