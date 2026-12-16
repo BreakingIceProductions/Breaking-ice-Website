@@ -60,7 +60,10 @@ export default async function Leads() {
             Everyone who has got in touch, until they sign. Drag a card to another column to move it, or open it and use its stage menu. Every move shows a preview first. A copper line means it’s your turn: they wrote last, or it’s been quiet long enough to follow up (3 days for a new lead, 5 while talking or quoting, 7 once quoted). When a quote is signed the job moves to Projects by itself.
           </HelpTip>
         </div>
-        <Link className="btn sa-copper" href="/admin/leads/new">New lead</Link>
+        <div className="btn-row">
+          <Link className="btn btn-secondary" href="/admin/proposals/new">New quote</Link>
+          <Link className="btn sa-copper" href="/admin/leads/new">New lead</Link>
+        </div>
       </header>
 
       <Board cards={cards} stages={STAGES} columns={COLUMNS} empty="Nobody here" leads />

@@ -294,7 +294,7 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
               </div>
 
               <div className="bd-tabs" role="tablist" aria-label="Project sections">
-                {([['overview', 'Overview'], ['money', 'Money'], ['links', 'Portal and files']] as const).map(([k, label]) => (
+                {([['overview', 'Overview'], ['money', 'Money'], ['links', 'Portal']] as const).map(([k, label]) => (
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
                 ))}
               </div>

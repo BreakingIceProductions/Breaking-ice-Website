@@ -104,28 +104,33 @@ export function AdminNav({ needs: initial = 0, id = 'a-nav' }: { needs?: number;
       items: [
         { href: '/admin', label: 'Today', icon: 'dash', on: path === '/admin', count: needs },
         { href: '/admin/calendar', label: 'Calendar', icon: 'calendar', on: at('/admin/calendar') },
+        { href: '/admin/emails', label: 'Emails', icon: 'mail', on: at('/admin/emails'), count: unreadMail, countLabel: 'unread' },
       ],
     },
     {
       label: 'Work',
       items: [
-        { href: '/admin/leads', label: 'Leads & Quotes', icon: 'leads', on: at('/admin/leads') },
-        { href: '/admin/pipeline', label: 'Projects', icon: 'projects', on: at('/admin/pipeline', '/admin/projects') },
-        { href: '/admin/emails', label: 'Emails', icon: 'mail', on: at('/admin/emails'), count: unreadMail, countLabel: 'unread' },
-        { href: '/admin/money', label: 'Money', icon: 'money', on: at('/admin/money') },
-        { href: '/admin/portals', label: 'Client portals', icon: 'portals', on: at('/admin/portals') },
-        { href: '/admin/retainers', label: 'Retainers', icon: 'retainers', on: at('/admin/retainers') },
-        { href: '/admin/galleries', label: 'Galleries', icon: 'galleries', on: at('/admin/galleries') },
-        { href: '/admin/contractors', label: 'Contractors', icon: 'crew', on: at('/admin/contractors') },
+        // New quote lives on Leads & Quotes as a button; the builder still counts as part of this item.
+        { href: '/admin/leads', label: 'Leads & Quotes', icon: 'leads', on: at('/admin/leads', '/admin/proposals') },
+        // Projects has three views: Board, List and Retainers.
+        { href: '/admin/pipeline', label: 'Projects', icon: 'projects', on: at('/admin/pipeline', '/admin/projects', '/admin/retainers') },
+        // Clients and People are one item (the "Clients | People" pill); each client card carries its portal status.
+        { href: '/admin/clients', label: 'Clients', icon: 'finder', on: at('/admin/clients', '/admin/contacts', '/admin/portals') },
       ],
     },
     {
-      label: 'Clients and docs',
+      label: 'Deliver',
       items: [
-        // Clients and People are one item: the two pages switch with the "Clients | People" pill in their header.
-        { href: '/admin/clients', label: 'Clients', icon: 'finder', on: at('/admin/clients', '/admin/contacts') },
-        { href: '/admin/proposals/new', label: 'Quote builder', icon: 'proposals', on: at('/admin/proposals') },
+        { href: '/admin/galleries', label: 'Galleries', icon: 'galleries', on: at('/admin/galleries') },
         { href: '/admin/library', label: 'Library', icon: 'library', on: at('/admin/library') },
+      ],
+    },
+    {
+      label: 'Business',
+      items: [
+        { href: '/admin/money', label: 'Money', icon: 'money', on: at('/admin/money') },
+        // Contractors and view-only guests: everyone else who can sign in.
+        { href: '/admin/contractors', label: 'Team', icon: 'crew', on: at('/admin/contractors') },
       ],
     },
     {

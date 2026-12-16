@@ -29,6 +29,7 @@ import { requestRow, sendProjects, sendTemplates } from '@/admin/sign-rows'
 import { RequestTable, SendDocumentToggle, type RequestRow, type SendTemplate } from '@/admin/ui/sign-requests'
 import { ReviewEmail } from '@/admin/ui/review-email'
 import { FilesBrowser } from '@/portal/files-browser'
+import { listGalleries, type GallerySummary } from '@/galleries/store'
 import { StageControl } from '@/admin/ui/stage-control'
 import { SyncButton } from '@/admin/ui/sync-button'
 import { invoiceUrl, zohoConnection } from '@/admin/zoho'
@@ -55,7 +56,7 @@ const TABS = [
   { key: 'emails', label: 'Emails' },
   { key: 'money', label: 'Money' },
   { key: 'files', label: 'Files' },
-  { key: 'portal', label: 'Portal and files' },
+  { key: 'portal', label: 'Portal' },
   { key: 'documents', label: 'Documents' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
@@ -232,6 +233,10 @@ export default async function ProjectPage({ params, searchParams }: Props) {
     docTemplates = sendTemplates(templates)
   }
 
+  // And the Portal tab: this project's photo galleries, so they can be found from the project.
+  let galleries: GallerySummary[] = []
+  if (tab === 'portal') galleries = (await listGalleries().catch(() => [])).filter((g) => g.projectId === p._id)
+
   const group = sales ? PIPELINE_STAGES.filter((s) => s.group === 'sales') : production
   const stageBlock = (
     <section className="sa-card sa-stage" aria-label="Stage">
@@ -304,7 +309,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           </Money>
           </div>
         )}
-        {tab === 'portal' && <Portal p={p} si={si} lib={lib} viewAs={viewAs} clientPath={clientPath} preBooking={preBooking} to={emailed.map((c) => c.name.split(' ')[0]).join(', ') || 'the client'} />}
+        {tab === 'portal' && <Portal p={p} si={si} lib={lib} viewAs={viewAs} clientPath={clientPath} preBooking={preBooking} galleries={galleries} to={emailed.map((c) => c.name.split(' ')[0]).join(', ') || 'the client'} />}
         {tab === 'documents' && (
           <div className="stack pj-narrow ap-gap-4 pj-body">
             <QuoteCard
@@ -670,9 +675,10 @@ function Money({ p, si, zohoOrg, children }: { p: OfficeProject; si: number; zoh
   )
 }
 
-/* ── Portal and files ────────────────────────────────────────────────── */
+/* ── Portal ────────────────────────────────────────────────── */
 
-function Portal({ p, si, lib, viewAs, clientPath, preBooking, to }: { p: OfficeProject; si: number; lib: string; viewAs?: string; clientPath: string; preBooking: boolean; to: string }) {
+function Portal({ p, si, lib, viewAs, clientPath, preBooking, galleries, to }: { p: OfficeProject; si: number; lib: string; viewAs?: string; clientPath: string; preBooking: boolean; galleries: GallerySummary[]; to: string }) {
+  const base = `/admin/projects/${encodeURIComponent(p._id)}`
   const round = si >= stageIndex('delivered') ? 3 : si >= stageIndex('finalcut') ? 2 : si >= stageIndex('roughcut') ? 1 : 0
   const finder = (d: OfficeProject['deliverables'][number]) => `${lib}/${versionPath(d).map(encodeURIComponent).join('/')}`
   const open = p.deliverables.filter((d) => d.status !== 'approved').length
@@ -753,19 +759,28 @@ function Portal({ p, si, lib, viewAs, clientPath, preBooking, to }: { p: OfficeP
           </section>
         )}
 
-        <section className="p-card" aria-labelledby="h-files">
+        {/* Files live on the Files tab now; photo galleries are linked here so they're one click from the project. */}
+        <section className="p-card" aria-labelledby="h-galleries">
           <div className="a-card-head">
-            <h2 id="h-files" className="a-h2">Files</h2>
-            <HelpTip label="About files">
-              Exactly what the client sees in their portal. Each button opens that folder in Clients with the upload box ready. A document is something for the client to review or sign off, with versions. Reference files are plain shared files, and the client can add their own there too.
-            </HelpTip>
+            <h2 id="h-galleries" className="a-h2">Galleries</h2>
+            <span className="sa-count">{galleries.length}</span>
           </div>
-          <div className="row-wrap">
-            <Link className="btn btn-secondary btn-sm" href={`${lib}/documents`}>Add a document</Link>
-            <Link className="btn btn-secondary btn-sm" href={`${lib}/videos`}>Add a video</Link>
-            <Link className="btn btn-secondary btn-sm" href={`${lib}/assets`}>Share reference files</Link>
-            <Link className="btn btn-secondary btn-sm" href={`${lib}/finals`}>Finals</Link>
-          </div>
+          {galleries.length ? (
+            <ul className="a-rows">
+              {galleries.map((g) => (
+                <li key={g._id}>
+                  <Link className="a-row-main" href={`/admin/galleries/${encodeURIComponent(g._id)}`}>
+                    <strong>{g.title}</strong>
+                    <span className="muted small">{g.count} {g.count === 1 ? 'photo' : 'photos'}</span>
+                  </Link>
+                  <span className="a-row-side"><span className="muted small">{g.status === 'live' ? 'Live' : g.status === 'draft' ? 'Draft' : g.status}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sa-muted small a-empty">No gallery for this project yet. <Link className="text-link" href="/admin/galleries">Start one on Galleries</Link>.</p>
+          )}
+          <p className="small m0"><Link className="text-link" href={`${base}?tab=files`}>Files for this project are on the Files tab</Link></p>
         </section>
       </div>
 

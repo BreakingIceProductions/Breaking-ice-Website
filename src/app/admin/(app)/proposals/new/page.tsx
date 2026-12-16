@@ -1,6 +1,7 @@
 import '../../../../css/admin-pages.css'
 import '../../../../css/admin-simple-a.css'
 import '../../../../css/admin-simple-d.css'
+import { Breadcrumb } from '@/admin/ui/breadcrumb'
 import { HelpTip } from '@/admin/ui/help-tip'
 import { requireAdmin } from '@/admin/auth'
 import { ProposalBuilder } from '@/admin/ui/proposal-builder'
@@ -12,6 +13,7 @@ export default async function NewProposal() {
   await requireAdmin()
   return (
     <div className="a-page a-page-wide pb-page">
+      <Breadcrumb trail={[{ label: 'Leads & Quotes', href: '/admin/leads' }]} />
       <header className="a-head">
         <div className="sd-head-row">
           <h1 className="a-h1 sa-h1">Quote builder</h1>
