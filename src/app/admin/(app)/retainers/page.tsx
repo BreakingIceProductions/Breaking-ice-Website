@@ -48,6 +48,12 @@ export default async function Retainers() {
           <h1 className="a-h1 sa-h1">Retainers</h1>
           <span className="sa-chip">{monthLabel(month)}</span>
         </div>
+        {/* Retainers is the third view of Projects: monthly work, next to the board and the list. */}
+        <div className="a-switch" role="group" aria-label="View">
+          <Link href="/admin/pipeline">Board</Link>
+          <Link href="/admin/projects?view=list">List</Link>
+          <Link href="/admin/retainers" aria-current="page">Retainers</Link>
+        </div>
       </header>
 
       <section className="p-card" aria-labelledby="h-active">

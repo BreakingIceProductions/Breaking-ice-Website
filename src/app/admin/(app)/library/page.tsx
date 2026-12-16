@@ -24,8 +24,7 @@ export const metadata = { title: 'Library' }
 
 const TABS = [
   { key: 'documents', label: 'Documents' },
-  { key: 'emails', label: 'Client emails' },
-  { key: 'templates', label: 'Email templates' },
+  { key: 'emails', label: 'Email wording' },
   { key: 'out', label: 'Out and signed' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
@@ -42,13 +41,16 @@ type Filter = (typeof FILTERS)[number]['key']
 const STALE_DAYS = 7
 const needsYou = (r: SignRequest, now: number) => (r.status === 'out' || r.status === 'viewed') && now - Date.parse(r.createdAt) >= STALE_DAYS * 86_400_000
 
-type Props = { searchParams: Promise<{ tab?: string; doc?: string; show?: string }> }
+type Props = { searchParams: Promise<{ tab?: string; doc?: string; show?: string; set?: string }> }
 
 /** Documents to sign (templates), the emails clients get, and everything sent for signing. */
 export default async function Library({ searchParams }: Props) {
   const admin = await requireAdmin()
   const sp = await searchParams
-  const tab: Tab = TABS.find((t) => t.key === sp.tab)?.key ?? 'documents'
+  // "Client emails" and "Email templates" are one tab now; the old ?tab=templates address opens its second half.
+  const asked = sp.tab === 'templates' ? 'emails' : sp.tab
+  const tab: Tab = TABS.find((t) => t.key === asked)?.key ?? 'documents'
+  const set: 'auto' | 'button' = sp.tab === 'templates' || sp.set === 'button' ? 'button' : 'auto'
 
   return (
     <div className="a-page">
@@ -65,8 +67,15 @@ export default async function Library({ searchParams }: Props) {
       </nav>
 
       {tab === 'documents' && <Documents doc={sp.doc} readOnly={Boolean(admin.viewOnly)} sample={Boolean(admin.sample)} />}
-      {tab === 'emails' && <Emails />}
-      {tab === 'templates' && <Templates readOnly={Boolean(admin.viewOnly)} sample={Boolean(admin.sample)} />}
+      {tab === 'emails' && (
+        <div className="stack ap-gap-4">
+          <nav className="a-switch" aria-label="Which emails">
+            <PendingLink href="/admin/library?tab=emails" scroll={false} aria-current={set === 'auto' ? 'page' : undefined}>What the portal sends</PendingLink>
+            <PendingLink href="/admin/library?tab=emails&set=button" scroll={false} aria-current={set === 'button' ? 'page' : undefined}>Email button templates</PendingLink>
+          </nav>
+          {set === 'auto' ? <Emails /> : <Templates readOnly={Boolean(admin.viewOnly)} sample={Boolean(admin.sample)} />}
+        </div>
+      )}
       {tab === 'out' && <OutAndSigned show={sp.show} />}
     </div>
   )

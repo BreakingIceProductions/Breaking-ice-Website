@@ -85,6 +85,7 @@ export default async function Projects({ searchParams }: Props) {
           <div className="a-switch" role="group" aria-label="View">
             <Link href="/admin/pipeline">Board</Link>
             <Link href="/admin/projects?view=list" aria-current="page">List</Link>
+            <Link href="/admin/retainers">Retainers</Link>
           </div>
           <Link className="btn sa-copper" href="/admin/projects/new">New project</Link>
         </div>

@@ -40,6 +40,7 @@ export default async function Pipeline() {
           <div className="a-switch" role="group" aria-label="View">
             <Link href="/admin/pipeline" aria-current="page">Board</Link>
             <Link href="/admin/projects?view=list">List</Link>
+            <Link href="/admin/retainers">Retainers</Link>
           </div>
           <Link className="btn sa-copper" href="/admin/projects/new">New project</Link>
         </div>
