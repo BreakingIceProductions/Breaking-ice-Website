@@ -26,7 +26,7 @@ export default async function ContractorPortal({ params }: Props) {
         <p className="m0">
           <strong>You’re seeing {who}’s portal.</strong>{' '}
           <span className="muted">
-            {ended ? `Their access ended ${fmtDate(g.until)}.` : `Access through ${fmtDate(g.until)}.`} Ticks and uploads are turned off here{admin.viewOnly ? '' : '; change their projects on the Contractors page'}.
+            {ended ? `Their access ended ${fmtDate(g.until)}.` : `Access through ${fmtDate(g.until)}.`} Ticks and uploads are turned off here{admin.viewOnly ? '' : '; change their projects on the Team page'}.
           </span>
         </p>
       </section>

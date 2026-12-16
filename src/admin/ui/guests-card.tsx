@@ -83,7 +83,7 @@ function ContractorEdit({ g, options, titles, onSave, busy }: { g: GuestRow; opt
 
 /**
  * Add or remove view-only guests (look around, change nothing) and contractors (only their own projects).
- * `only` narrows the card to one kind: Settings shows the view-only guests, the Contractors page the contractors.
+ * `only` narrows the card to one kind: the Team page shows both, one card each.
  */
 export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectTitles = {}, only }: { guests: GuestRow[]; signInUrl: string; canEdit: boolean; projects?: CrewProjectOption[]; /** Titles of every project a contractor is on, archived ones too. */ projectTitles?: Record<string, string>; only?: 'viewer' | 'contractor' }) {
   const router = useRouter()
@@ -154,9 +154,9 @@ export function GuestsCard({ guests, signInUrl, canEdit, projects = [], projectT
   }
 
   return (
-    <section className="p-card" aria-labelledby="h-guests">
+    <section className="p-card" aria-labelledby={`h-guests-${only ?? "all"}`}>
       <div className="a-card-head">
-        <h2 id="h-guests" className="a-h2">{only === 'contractor' ? 'Contractors' : only === 'viewer' ? 'View-only guests' : 'Guests and contractors'}</h2>
+        <h2 id={`h-guests-${only ?? "all"}`} className="a-h2">{only === 'contractor' ? 'Contractors' : only === 'viewer' ? 'View-only guests' : 'Guests and contractors'}</h2>
         <button type="button" className="linklike small" onClick={copy}>{copied ? 'Copied' : 'Copy sign-in link'}</button>
       </div>
       <p className="sa-chips sd-tips m0">

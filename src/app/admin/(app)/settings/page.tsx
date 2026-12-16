@@ -9,10 +9,6 @@ import { adminEnv, calendarReady, googleOAuthReady, icloudReady, ticktickReady, 
 import { allCalendars, calendarPrefs } from '@/admin/calendar-feed'
 import { googleConnection, googleRedirect, hasGmailScope } from '@/admin/gcal'
 import { fmtDate } from '@/admin/dates'
-import { listGuests } from '@/admin/guests'
-import { guestListData } from '@/admin/crew'
-import { GuestsCard } from '@/admin/ui/guests-card'
-import { SITE_URL } from '@/lib/site'
 import { serviceAccountEmail } from '@/admin/google'
 import { r2Env, r2Ready } from '@/portal/r2'
 import { ticktickConnection, ticktickRedirect } from '@/admin/ticktick'
@@ -28,17 +24,15 @@ const NAMES: Record<string, string> = { ticktick: 'TickTick', zoho: 'Zoho Books'
 export default async function Settings({ searchParams }: Props) {
   const admin = await requireAdmin()
   const sp = await searchParams
-  const [tt, zoho, wispr, guests, gcal, cals, prefs] = await Promise.all([
+  const [tt, zoho, wispr, gcal, cals, prefs] = await Promise.all([
     ticktickConnection().catch(() => null),
     zohoConnection().catch(() => null),
     wisprConnection().catch(() => null),
-    listGuests(),
     googleConnection().catch(() => null),
     allCalendars().catch(() => null),
     calendarPrefs().catch(() => ({ defaultCalendar: undefined })),
   ])
   const writable = (cals?.calendars ?? []).filter((c) => c.writable)
-  const guestRows = (await guestListData(guests)).rows
   const icloudProblem = cals?.problems.find((p) => p.source === 'icloud')?.text
   const googleProblem = cals?.problems.find((p) => p.source === 'google')?.text
   const sa = serviceAccountEmail()
@@ -284,21 +278,8 @@ export default async function Settings({ searchParams }: Props) {
         )}
       </section>
 
-      <section className="p-card" aria-labelledby="h-access">
-        <div className="a-card-head">
-          <h2 id="h-access" className="a-h2">Full access</h2>
-          <HelpTip label="How to change who has full access">Set <code>ADMIN_EMAILS</code> in Vercel, then redeploy.</HelpTip>
-        </div>
-        <p className="m0">{adminEnv.emails.join(', ')}</p>
-      </section>
-
-      {/* Contractors have their own page in the menu. */}
-      <GuestsCard
-        only="viewer"
-        canEdit={!admin.viewOnly}
-        signInUrl={`${SITE_URL}/admin/sign-in`}
-        guests={[...adminEnv.viewers.map((email) => ({ email, when: 'No end date', fixed: true })), ...guestRows]}
-      />
+      {/* Who has full access, view-only guests and contractors are all on Team now. */}
+      <p className="muted small m0">Who can sign in (full access, view-only guests and contractors) is on <a className="text-link" href="/admin/contractors">Team</a>.</p>
     </div>
   )
 }
