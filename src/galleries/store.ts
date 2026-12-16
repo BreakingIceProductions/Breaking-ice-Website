@@ -65,7 +65,7 @@ const normalize = (x: Partial<Gallery> & Tagged & { _id: string }): Gallery => (
   photos: x.photos ?? [],
   share: x.share ?? { on: false },
   downloads: { full: true, web: true, all: true, ...x.downloads },
-  sale: x.sale ? { on: Boolean(x.sale.on), price: Number(x.sale.price) || 0, terms: x.sale.terms || undefined } : undefined,
+  sale: x.sale ? { on: Boolean(x.sale.on), price: Number(x.sale.price) || 0, terms: x.sale.terms || undefined, checkout: x.sale.checkout === true || undefined } : undefined,
   expiresOn: x.expiresOn || undefined,
   message: x.message || undefined,
   originals: x.originals === 'drive' ? 'drive' : 'r2',
