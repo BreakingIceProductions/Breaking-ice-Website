@@ -2,11 +2,11 @@ import { addLog } from '@/admin/data'
 import { adminFromRequest, crewCan, logCrew } from '@/admin/auth'
 import { day, docId, KEY_RE, keyList, str } from '@/galleries/admin-input'
 import { removePhotoFiles } from '@/galleries/files'
-import { deleteGallery, getGallery, listOrders, movePhotos, newKey, newSlug, removePhotos, reorderPhotos, setPassword, setSale, setSets, updateGallery, updateOrder, useMemory, type GalleryPatch } from '@/galleries/store'
+import { deleteGallery, getGallery, listOrders, movePhotos, newKey, newSlug, removePhotos, reorderPhotos, setPassword, setInvoicedTo, setSale, setSets, updateGallery, updateOrder, useMemory, type GalleryPatch } from '@/galleries/store'
 import type { Gallery, GalleryPhoto, GallerySet } from '@/galleries/types'
 import { portalClient } from '@/portal/data'
 import { json } from '@/portal/http'
-import { createPhotoPayment } from '@/portal/payments'
+import { createPhotoPayment, sendPhotoInvoice } from '@/portal/payments'
 
 export const runtime = 'nodejs'
 
@@ -18,8 +18,8 @@ export const runtime = 'nodejs'
  *   sets            add, rename, reorder, remove sets (a set with photos needs { moveTo })
  *   move / reorder  photos between sets, or into a new order
  *   remove-photos   takes photos out and deletes their files
- *   sale            sell the photos: on/off, dollars per photo, and Josh's usage terms
- *   order           a client's request: { orderId, do: 'bill' | 'decline' | 'mark-paid' }
+ *   sale            sell the photos: on/off, dollars per photo, Josh's license wording, and self-checkout on/off
+ *   order           a client's request: { orderId, do: 'bill' | 'send-invoice' | 'decline' | 'cancel' | 'mark-paid' }
  *   delete-gallery  everything, once the title is typed to confirm
  */
 
@@ -113,8 +113,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const price = Math.round(Number(String(body.price ?? '').replace(/[$,\s]/g, '')) * 100) / 100
     const on = body.on === true
     if (!Number.isFinite(price) || price < 0 || price > 100_000 || (on && !(price > 0))) return bad('price')
-    const terms = str(body.terms ?? '', 2000)
-    await setSale(g._id, { on, price, ...(terms ? { terms } : {}) })
+    const terms = str(body.terms ?? '', 10_000)
+    const checkout = body.checkout === true
+    // Nobody can agree to a license that isn't there.
+    if (on && checkout && !terms) return bad('license')
+    await setSale(g._id, { on, price, ...(terms ? { terms } : {}), ...(checkout ? { checkout } : {}) })
     return json({ ok: true })
   }
 
@@ -133,6 +136,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     if (body.do === 'decline') {
       if (order.status !== 'requested') return json({ ok: false, error: 'order-moved' }, 409)
+      await updateOrder(order._id, { status: 'declined' })
+      return json({ ok: true })
+    }
+    if (body.do === 'send-invoice') {
+      if (order.status !== 'due' || order.invoicedTo || !order.paymentId) return json({ ok: false, error: 'order-moved' }, 409)
+      try {
+        if (!useMemory()) await sendPhotoInvoice(order.paymentId, order.viewerEmail)
+      } catch (e) {
+        console.error('[galleries] invoice not emailed', e)
+        return json({ ok: false, error: 'invoice' }, 502)
+      }
+      await setInvoicedTo(order._id, order.viewerEmail)
+      return json({ ok: true })
+    }
+    if (body.do === 'cancel') {
+      if (order.status !== 'due') return json({ ok: false, error: 'order-moved' }, 409)
+      if (order.paymentId && !useMemory()) await portalClient.patch(order.paymentId).set({ status: 'canceled' }).commit()
       await updateOrder(order._id, { status: 'declined' })
       return json({ ok: true })
     }

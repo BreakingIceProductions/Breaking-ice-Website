@@ -8,7 +8,7 @@ import { getAccess, getPortalSettings } from '@/portal/data'
 import type { PortalClient } from '@/portal/types'
 import { viewUrl } from './files'
 import { getFavourites, getGallery, getGalleryBySlug, listOrders, useMemory, type Who } from './store'
-import { galleryClientIds, isExpired, openDownloads, type Gallery, type GalleryView, type GalleryViewer, type SaleView, zipParts } from './types'
+import { canCheckout, galleryClientIds, isExpired, openDownloads, type Gallery, type GalleryView, type GalleryViewer, type SaleView, zipParts } from './types'
 
 /**
  * Who may open a gallery, and as whom:
@@ -164,7 +164,8 @@ async function saleView(r: Resolved): Promise<SaleView | undefined> {
     terms: sale.terms,
     gst: Boolean(settings.gstNumber) && !client?.noGst,
     canOrder: Boolean(client && r.who && !r.readOnly),
-    orders: orders.filter((o) => o.status !== 'declined').map((o) => ({ id: o._id, status: o.status, keys: o.keys, amount: o.amount, createdAt: o.createdAt })),
+    checkout: canCheckout(sale),
+    orders: orders.filter((o) => o.status !== 'declined').map((o) => ({ id: o._id, status: o.status, keys: o.keys, amount: o.amount, createdAt: o.createdAt, licensed: Boolean(o.license), invoicedTo: o.invoicedTo })),
   }
 }
 

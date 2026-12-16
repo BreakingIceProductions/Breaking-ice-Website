@@ -28,6 +28,10 @@ export function errorText(r: ApiResult) {
       return 'That set still has photos. Choose where they should go first.'
     case 'price':
       return 'Enter a price per photo first.'
+    case 'license':
+      return 'Add your license wording before letting clients check out.'
+    case 'invoice':
+      return 'Zoho Books didn’t send the invoice. Check the connection in Settings, or send it from Zoho Books.'
     case 'order-moved':
       return 'That request has already moved on. Refresh the page.'
     case 'confirm':

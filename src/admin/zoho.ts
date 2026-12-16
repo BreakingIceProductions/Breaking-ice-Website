@@ -8,9 +8,10 @@ import type { OfficeClient } from './types'
 
 /**
  * Zoho Books: the back office finds or creates the customer and saves DRAFT
- * invoices; you send them from Zoho Books. The one thing written without you is a
+ * invoices; you send them from Zoho Books. Two things are written without you. A
  * card payment from the portal: its processing fee is added to the invoice and the
- * payment recorded, so the books match what Stripe took. Access tokens last an hour; the
+ * payment recorded, so the books match what Stripe took. And photos bought in a gallery
+ * where you turned checkout on: that invoice is emailed to the buyer. Access tokens last an hour; the
  * refresh token doesn't expire, so one Connect lasts until you disconnect.
  * Breaking Ice's books are on Zoho's Canadian data centre (zohocloud.ca).
  */
@@ -181,11 +182,11 @@ async function ensureContactTax(contactId: string, taxId: string) {
 }
 
 /**
- * Always a draft: nothing reaches the client until you send it from Zoho Books.
+ * Always a draft: nothing reaches the client until you send it from Zoho Books (or, for a photo checkout, emailInvoice does).
  * Zoho has no idempotency key, so the reference (unique per project and kind) is
  * checked first and a double click returns the same draft.
  */
-export async function createDraftInvoice(customerId: string, line: { name: string; description: string; amount: number; reference: string; noTax?: boolean }) {
+export async function createDraftInvoice(customerId: string, line: { name: string; description: string; amount: number; reference: string; noTax?: boolean; /** How many the amount covers, shown as quantity × price. */ quantity?: number }) {
   const reference = invoiceReference(line.reference)
   const existing = (await call<{ invoices: ZohoInvoice[] }>('/invoices', {}, { customer_id: customerId, reference_number: reference })).invoices?.find((i) => i.status !== 'void')
   if (existing) return existing
@@ -204,8 +205,8 @@ export async function createDraftInvoice(customerId: string, line: { name: strin
         {
           name: line.name.slice(0, 100),
           description: line.description,
-          quantity: 1,
-          rate: Math.round(line.amount * 100) / 100,
+          quantity: line.quantity ?? 1,
+          rate: Math.round((line.amount / (line.quantity ?? 1)) * 100) / 100,
           ...(adminEnv.zohoAccountId ? { account_id: adminEnv.zohoAccountId } : {}),
           tax_id: taxId,
         },
@@ -213,6 +214,23 @@ export async function createDraftInvoice(customerId: string, line: { name: strin
     }),
   })
   return r.invoice
+}
+
+/**
+ * Emails an invoice from Zoho Books, in Josh's own Zoho template and wording. Only a draft is ever
+ * sent, so a second try can't email it twice.
+ */
+export async function emailInvoice(invoiceId: string, to: string[]) {
+  const path = `/invoices/${encodeURIComponent(invoiceId)}`
+  if (statusOf((await call<{ invoice: ZohoInvoice }>(path)).invoice) !== 'draft') return
+  const mail = (await call<{ data?: { subject?: string; body?: string } }>(`${path}/email`)).data
+  await call(`${path}/email`, { method: 'POST', body: JSON.stringify({ to_mail_ids: to, ...(mail?.subject && mail.body ? { subject: mail.subject, body: mail.body } : {}) }) })
+  // Emailing marks it as sent; this only covers Zoho leaving it as a draft. The email is already out, so a problem here isn't a failure.
+  try {
+    if (statusOf((await call<{ invoice: ZohoInvoice }>(path)).invoice) === 'draft') await call(`${path}/status/sent`, { method: 'POST' })
+  } catch (e) {
+    console.error('[admin] zoho invoice emailed but not marked sent', e)
+  }
 }
 
 /** Null when the invoice was deleted in Zoho Books. */

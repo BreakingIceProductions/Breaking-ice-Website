@@ -229,7 +229,7 @@ export function GalleryViewer({ view }: Props) {
         </div>
       </div>
 
-      {sale && <Orders sale={sale} byKey={byKey} href={(key) => downloadHref(key, 'full')} />}
+      {sale && <Orders sale={sale} galleryRef={view.ref} byKey={byKey} href={(key) => downloadHref(key, 'full')} />}
 
       <section className="gv-grid-wrap" aria-label="Photos">
         {shown.length ? (
@@ -282,7 +282,7 @@ export function GalleryViewer({ view }: Props) {
       {sale && showHearts && picks.length > 0 && !openPhoto && <PickBar count={picks.length} sale={sale} onReview={() => setRequesting(true)} />}
 
       {sale && requesting && (
-        <Modal label="Request these photos" onCancel={() => setRequesting(false)}>
+        <Modal label={sale.checkout ? 'Check out' : 'Request these photos'} onCancel={() => setRequesting(false)}>
           <RequestForm
             view={view}
             sale={sale}
@@ -293,8 +293,10 @@ export function GalleryViewer({ view }: Props) {
               setRequesting(false)
               setTab('all')
               setFavs((s) => new Set([...s].filter((k) => !keys.includes(k))))
-              say('Request sent. We’ll be in touch to confirm.')
+              say(sale.checkout ? 'Thanks, your order is in.' : 'Request sent. We’ll be in touch to confirm.')
               router.refresh()
+              // The invoice and how to pay it are at the top of the page.
+              if (sale.checkout) window.scrollTo({ top: 0 })
             }}
           />
         </Modal>

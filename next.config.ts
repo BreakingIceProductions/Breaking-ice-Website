@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     // …and on signed documents and blank copies from the Library.
     '/api/sign': ['./src/portal/fonts/**'],
     '/api/admin/library/pdf': ['./src/portal/fonts/**'],
+    // …and on photo licenses.
+    '/api/galleries/license': ['./src/portal/fonts/**'],
   },
   images: {
     remotePatterns: [

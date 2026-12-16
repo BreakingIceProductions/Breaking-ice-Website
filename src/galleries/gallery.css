@@ -291,6 +291,11 @@
 .gv-total { display: flex; justify-content: space-between; gap: var(--space-4); margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .gv-form textarea.input { min-height: 76px; resize: vertical; }
 .gv-terms { white-space: pre-line; }
+.gv-license { display: flex; flex-direction: column; gap: var(--space-3); }
+.gv-license-h { margin: 0; font-size: 16px; line-height: 1.3; }
+.gv-license-text { max-height: 200px; overflow-y: auto; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-xs); font-size: 14px; line-height: 1.5; }
+.gv-agree { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; font-size: 15px; cursor: pointer; }
+.gv-agree input { width: 20px; height: 20px; accent-color: var(--accent-fill); }
 .gv-pickbar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-5); width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 22px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .45); }
 .gv-pickbar-text { display: flex; flex-direction: column; margin: 0; font-size: 15px; line-height: 1.3; white-space: nowrap; }
 .gv-pickbar-text span { font-size: 14px; color: var(--ink-muted); }

@@ -57,9 +57,20 @@ export type GallerySale = {
   on: boolean
   /** Dollars per photo, before tax. */
   price: number
-  /** Josh's own words on how the photos may be used, shown when the client sends their request. */
+  /** The license in Josh's own words: shown before the client sends their request, and agreed to at checkout. */
   terms?: string
+  /**
+   * The client checks out on their own: they agree to the license, the invoice is made and emailed from
+   * Zoho Books, and they get a copy of the license. Off: Josh checks each request first. Needs `terms`.
+   */
+  checkout?: boolean
 }
+
+/** What was agreed to at checkout. The wording is kept as it was that day, whatever the gallery says later. */
+export type OrderLicense = { id: string; text: string; agreedAt: string; org: string }
+
+/** Self-checkout only works with a license to agree to. */
+export const canCheckout = (sale?: GallerySale) => Boolean(sale?.on && sale.checkout && sale.terms?.trim())
 
 export type Gallery = {
   _id: string
@@ -170,6 +181,10 @@ export type GalleryOrder = {
   note?: string
   createdAt: string
   paymentId?: string
+  /** Set when the client checked out on their own. */
+  license?: OrderLicense
+  /** Who Zoho Books emailed the invoice to. */
+  invoicedTo?: string
   status: OrderStatus
 }
 
@@ -181,7 +196,9 @@ export type SaleView = {
   gst: boolean
   /** This person can send a request (not a preview or a guest). */
   canOrder: boolean
-  orders: { id: string; status: OrderStatus; keys: string[]; amount: number; createdAt: string }[]
+  /** They check out and are invoiced right away, rather than sending a request. */
+  checkout: boolean
+  orders: { id: string; status: OrderStatus; keys: string[]; amount: number; createdAt: string; licensed: boolean; invoicedTo?: string }[]
 }
 
 /** Everything the client-side gallery needs. */

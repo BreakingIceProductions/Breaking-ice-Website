@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { SITE_URL } from '@/lib/site'
 import { addInvoiceRecord, addLog, getProject } from '@/admin/data'
 import { runStage, stageIndex } from '@/admin/stages'
-import { createDraftInvoice, ensureZohoContact, getInvoice, recordCardPayment, statusOf, zohoConnection } from '@/admin/zoho'
+import { createDraftInvoice, emailInvoice, ensureZohoContact, getInvoice, recordCardPayment, statusOf, zohoConnection } from '@/admin/zoho'
 import { portalEnv, portalReady, stripeReady } from './config'
 import { addActivity, getPortalSettings, portalClient } from './data'
 import { notifyJosh, paidEmail, sendEmail } from './email'
@@ -100,7 +100,7 @@ export async function createPhotoPayment(p: { orderId: string; clientId: string;
   const _id = `pay-photos-${p.orderId.replace(/[^\w]/g, '-')}`
   const doc = {
     _id, _type: 'portalPayment', clientId: p.clientId, galleryId: p.galleryId, galleryTitle: p.galleryTitle, kind: 'photos',
-    label: `${p.count} ${p.count === 1 ? 'photo' : 'photos'}`, amount, gst, total: round2(amount + gst), status: 'due', createdAt: new Date().toISOString(),
+    orderId: p.orderId, label: `${p.count} ${p.count === 1 ? 'photo' : 'photos'}`, amount, gst, total: round2(amount + gst), status: 'due', createdAt: new Date().toISOString(),
   }
   const created = (await portalClient.createIfNotExists(doc)) as unknown as PortalPayment
   // Only clients who pay in the portal see payments there.
@@ -114,15 +114,34 @@ export async function createPhotoPayment(p: { orderId: string; clientId: string;
   return { payment: created, invoiced }
 }
 
+type PhotoOrder = { viewerName?: string; viewerEmail?: string; names?: string[]; license?: { id: string } }
+
+/** The request a photo payment is for. */
+const photoOrder = (payId: string) =>
+  portalClient.fetch<PhotoOrder | null>(`*[_type == "galleryOrder" && _id == *[_type == "portalPayment" && _id == $id][0].orderId][0]{viewerName, viewerEmail, names, license}`, { id: payId }, { cache: 'no-store' })
+
+/** Has Zoho Books email a photo payment's invoice to the buyer (and the client's billing address, if it has another one). Throws if it can't. */
+export async function sendPhotoInvoice(paymentId: string, buyer: string) {
+  const pay = await getPayment(paymentId)
+  if (!pay) throw new Error('payment not found')
+  const invoiceId = await linkZohoInvoice(pay)
+  if (!invoiceId) throw new Error('Zoho Books isn’t connected')
+  const billing = await portalClient.fetch<string | null>(`*[_id == $id][0].billingEmail`, { id: pay.clientId })
+  await emailInvoice(invoiceId, [...new Set([buyer, billing ?? ''].map((e) => e.trim().toLowerCase()).filter(Boolean))])
+}
+
 /** The draft invoice for a photo payment: same as a project's, but made out from the client alone. */
 async function linkPhotoInvoice(pay: PortalPayment) {
   const client = await portalClient.fetch<OfficeClient | null>(`*[_type == "client" && _id == $id][0]{_id, organizationName, contacts[]{_key, name, email, role}, billingEmail, noGst}`, { id: pay.clientId })
   if (!client) return
   const title = pay.galleryTitle ?? 'Photos'
+  const order = await photoOrder(pay._id)
+  const count = order?.names?.length
   const inv = await createDraftInvoice(await ensureZohoContact(client), {
     name: 'Photos',
-    description: `${title}: ${pay.label}`,
+    description: [`${title}: ${pay.label}`, ...(order?.names ?? []), ...(order?.license ? [`License ${order.license.id}`] : [])].join('\n').slice(0, 1900),
     amount: pay.amount,
+    ...(count ? { quantity: count } : {}),
     reference: `${title} · Photos ${pay._id.slice(-6)}`,
     noTax: client.noGst,
   })
@@ -358,7 +377,9 @@ async function announce(pay: PortalPayment, processing: boolean) {
   try {
     const settings = await getPortalSettings()
     const client = await portalClient.fetch<{ organizationName: string; contacts?: { name: string; email: string; getsEmails?: boolean }[] } | null>(`*[_id == $id][0]{organizationName, contacts}`, { id: pay.clientId })
-    const to = (client?.contacts ?? []).filter((c) => c.email && c.getsEmails !== false)
+    // Someone who checked out on their own hears about their own purchase; other payments go to the client's usual contacts.
+    const bought = pay.kind === 'photos' ? await photoOrder(pay._id) : null
+    const to = bought?.license && bought.viewerEmail && client ? [{ name: bought.viewerName || client.organizationName, email: bought.viewerEmail }] : (client?.contacts ?? []).filter((c) => c.email && c.getsEmails !== false)
     for (const c of to) {
       await sendEmail({
         to: [c.email],

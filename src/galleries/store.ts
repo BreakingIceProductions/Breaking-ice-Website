@@ -391,12 +391,36 @@ export async function listOrders(galleryId: string, clientIds?: string[]): Promi
   return (rows ?? []).map(({ pay, ...o }) => ({ ...o, keys: o.keys ?? [], names: o.names ?? [], status: orderStatus({ ...o, pay }) }))
 }
 
-export async function createOrder(input: Omit<GalleryOrder, '_id' | 'status' | 'createdAt'>): Promise<GalleryOrder> {
+/**
+ * `before` is how many orders this client already had here. With the photos it makes the id, so the same
+ * checkout sent twice at once can only be saved (and invoiced) once: the second one gets null.
+ */
+export async function createOrder(input: Omit<GalleryOrder, '_id' | 'status' | 'createdAt'>, before: number): Promise<GalleryOrder | null> {
+  const same = createHash('sha256').update(JSON.stringify([input.gallery, input.clientId, before, [...input.keys].sort()])).digest('hex').slice(0, 20)
   // The dot keeps it out of the dataset's public reads: it has a person's name, email and note in it.
-  const order: GalleryOrder = { ...input, _id: `galleryorder.${rand(10)}`, status: 'requested', createdAt: new Date().toISOString() }
-  if (useMemory()) mem().orders.set(order._id, order)
-  else await portalClient.create({ ...order, _type: 'galleryOrder' })
+  const order: GalleryOrder = { ...input, _id: `galleryorder.${same}`, status: 'requested', createdAt: new Date().toISOString() }
+  if (useMemory()) {
+    if (mem().orders.has(order._id)) return null
+    mem().orders.set(order._id, order)
+    return order
+  }
+  try {
+    await portalClient.create({ ...order, _type: 'galleryOrder' })
+  } catch (e) {
+    if ((e as { statusCode?: number }).statusCode === 409) return null
+    throw e
+  }
   return order
+}
+
+/** Notes who Zoho Books emailed the invoice to. */
+export async function setInvoicedTo(id: string, email: string) {
+  if (useMemory()) {
+    const cur = mem().orders.get(id)
+    if (cur) mem().orders.set(id, { ...cur, invoicedTo: email })
+    return
+  }
+  await portalClient.patch(id).set({ invoicedTo: email }).commit()
 }
 
 /** In memory there are no portal payments, so the order itself carries due and paid. */
