@@ -305,3 +305,4 @@ span.fx-tchev { cursor: default; }
 .fxc-crumbs button:hover { opacity: 1; text-decoration: underline; }
 .fxc-crumbs [aria-current='page'] { font-weight: 700; }
 .fxc-crumbs span[aria-hidden] { opacity: .45; }
+.fxc-portal .fxc-onus { color: var(--fx-copper-text); font-weight: 700; }

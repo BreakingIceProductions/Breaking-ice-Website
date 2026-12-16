@@ -3,9 +3,11 @@ import { PendingLink } from '@/admin/ui/pending-link'
 import '../../../css/admin-pages.css'
 import '../../../css/admin-simple-a.css'
 import '../../../css/admin-simple-b.css'
+import '../../../css/admin-simple-c.css'
 import '../../../css/admin-simple-d.css'
 import { Initials } from '@/admin/ui/viz'
 import { MiniIcon, NumTile, StateDot } from '@/admin/ui/viz-d'
+import { ClientsTabs } from '@/admin/ui/clients-tabs'
 import { requireAdmin } from '@/admin/auth'
 import { listProjects } from '@/admin/data'
 import { openPayments, portalsOverview, type PortalCard, type Waiting } from '@/admin/portals'
@@ -254,8 +256,11 @@ export default async function Portals({ searchParams }: Props) {
 
   return (
     <div className="a-page">
-      <header className="a-head">
-        <h1 className="a-h1 sa-h1">Client portals</h1>
+      <header className="a-head sc-chead">
+        <div className="sc-title">
+          <h1 className="a-h1 sa-h1">Client portals</h1>
+          <ClientsTabs on="portals" />
+        </div>
       </header>
 
       <section aria-label="At a glance" className="sd-glance">

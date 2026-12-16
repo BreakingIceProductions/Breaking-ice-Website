@@ -13,7 +13,10 @@ import type { LibClient, LibProject } from './library'
  * project's own Files grid (the same one as the project's Files tab). The address keeps ?at=client/project/folder,
  * so old links into the Finder columns still land on the right project and folder.
  */
-export function ClientsFiles({ clients, projects, readOnly = false }: { clients: LibClient[]; projects: LibProject[]; readOnly?: boolean }) {
+/** What a portal is waiting on: things for Josh, things out with the client, and whether they've opened it. Keyed by project id, or `client:<id>` for a client's total. */
+export type PortalStatus = { us: number; them: number; notOpened: boolean }
+
+export function ClientsFiles({ clients, projects, readOnly = false, status = {} }: { clients: LibClient[]; projects: LibProject[]; readOnly?: boolean; status?: Record<string, PortalStatus> }) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -54,10 +57,10 @@ export function ClientsFiles({ clients, projects, readOnly = false }: { clients:
   }
 
   const cards = client
-    ? mine.map((p) => ({ id: p.slug ?? p._id, name: projectLabel(p), meta: p.stageTitle, meta2: counts(p.deliverables), posters: posters(p.deliverables) }))
+    ? mine.map((p) => ({ id: p.slug ?? p._id, name: projectLabel(p), meta: p.stageTitle, meta2: counts(p.deliverables), portal: status[p._id], posters: posters(p.deliverables) }))
     : clients.map((c) => {
         const ps = projects.filter((p) => p.clientId === c._id).sort(byStart)
-        return { id: c._id, name: c.organizationName, meta: `${ps.length} ${ps.length === 1 ? 'project' : 'projects'}`, meta2: '', posters: posters(ps.flatMap((p) => p.deliverables)) }
+        return { id: c._id, name: c.organizationName, meta: `${ps.length} ${ps.length === 1 ? 'project' : 'projects'}`, meta2: '', portal: status[`client:${c._id}`], posters: posters(ps.flatMap((p) => p.deliverables)) }
       })
 
   return (
@@ -93,6 +96,7 @@ export function ClientsFiles({ clients, projects, readOnly = false }: { clients:
                       <span className="fx-fname">{c.name}</span>
                       <span className="fx-fmeta">{c.meta}</span>
                       {c.meta2 && <span className="fx-fmeta2">{c.meta2}</span>}
+                      <PortalChips s={c.portal} />
                     </span>
                   </button>
                 </div>
@@ -104,6 +108,23 @@ export function ClientsFiles({ clients, projects, readOnly = false }: { clients:
         )}
       </div>
     </div>
+  )
+}
+
+/** The portal's state in a few words: what's on Josh, what's out with the client, or that they haven't opened it. */
+function PortalChips({ s }: { s?: PortalStatus }) {
+  if (!s) return null
+  const parts = [
+    s.us ? <strong key="us" className="fxc-onus">{s.us} on us</strong> : null,
+    s.them ? <span key="them">{s.them} on them</span> : null,
+    s.notOpened ? <span key="no">Not opened yet</span> : null,
+  ].filter(Boolean)
+  if (!parts.length) return null
+  return (
+    <span className="fx-fmeta2 fxc-portal">
+      <span className="sr-only">Portal: </span>
+      {parts.flatMap((x, i) => (i ? [<span key={`sep${i}`} aria-hidden="true"> · </span>, x] : [x]))}
+    </span>
   )
 }
 
