@@ -52,6 +52,15 @@ export type GalleryDownloads = {
   all: boolean
 }
 
+/** Photos offered for sale: the client previews small copies, picks the ones they want and asks to buy them. */
+export type GallerySale = {
+  on: boolean
+  /** Dollars per photo, before tax. */
+  price: number
+  /** Josh's own words on how the photos may be used, shown when the client sends their request. */
+  terms?: string
+}
+
 export type Gallery = {
   _id: string
   _type?: 'gallery'
@@ -77,6 +86,7 @@ export type Gallery = {
   photos: GalleryPhoto[]
   share: GalleryShare
   downloads: GalleryDownloads
+  sale?: GallerySale
   /** Last day the gallery is open, YYYY-MM-DD (Edmonton time). Empty = never closes. */
   expiresOn?: string
   /** A short note shown under the title. */
@@ -138,6 +148,42 @@ export type PhotoView = {
   web: string
 }
 
+/**
+ * requested → Josh asks for payment → due → (sent, when they say it's on its way) → paid: the full-size files open.
+ * declined: Josh said no, so the photos can be picked again.
+ */
+export type OrderStatus = 'requested' | 'due' | 'sent' | 'paid' | 'declined'
+
+/** A client's request to buy photos from a sale gallery. */
+export type GalleryOrder = {
+  _id: string
+  gallery: string
+  clientId: string
+  viewerName: string
+  viewerEmail: string
+  keys: string[]
+  /** File names when it was sent, so the record survives a photo being removed. */
+  names: string[]
+  price: number
+  /** Before tax. */
+  amount: number
+  note?: string
+  createdAt: string
+  paymentId?: string
+  status: OrderStatus
+}
+
+/** What the gallery page knows about selling. Only in the portal, for a client the gallery is tagged with. */
+export type SaleView = {
+  price: number
+  terms?: string
+  /** GST is added on top. */
+  gst: boolean
+  /** This person can send a request (not a preview or a guest). */
+  canOrder: boolean
+  orders: { id: string; status: OrderStatus; keys: string[]; amount: number; createdAt: string }[]
+}
+
 /** Everything the client-side gallery needs. */
 export type GalleryView = {
   id: string
@@ -158,6 +204,7 @@ export type GalleryView = {
   ref: string
   viewer: GalleryViewer
   favourites: string[]
+  sale?: SaleView
   sample: boolean
 }
 
@@ -166,10 +213,15 @@ export const ZIP_PART_BYTES = 2 * 1024 ** 3
 
 export const THUMB_EDGE = 800
 export const WEB_EDGE = 2048
+/** The biggest copy anyone sees of a photo that's for sale. */
+export const SALE_EDGE = 1400
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 export const MAX_PHOTO_BYTES = 200 * 1024 ** 2
 
 export const extOf = (name: string) => (/\.([a-z0-9]{2,5})$/i.exec(name)?.[1] ?? 'jpg').toLowerCase().replace('jpeg', 'jpg')
+
+/** What may be downloaded freely. Nothing in a sale gallery: bought photos are opened one by one. */
+export const openDownloads = (g: Pick<Gallery, 'downloads' | 'sale'>): GalleryDownloads => (g.sale?.on ? { full: false, web: false, all: false } : g.downloads)
 
 /** Splits photos into zip parts that each stay under ZIP_PART_BYTES. */
 export function zipParts<T extends { size: number; webSize?: number }>(photos: T[], size: PhotoSize): T[][] {

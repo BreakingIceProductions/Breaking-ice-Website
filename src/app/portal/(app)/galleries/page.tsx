@@ -20,7 +20,7 @@ export default async function Galleries() {
       <section className="p-hello">
         <span className="eyebrow">Photos</span>
         <h1 className="h1">Your galleries</h1>
-        {galleries.length > 0 && <p className="body-lg muted" style={{ margin: 0 }}>Open a gallery to see every photo, heart your favourites and download what you need.</p>}
+        {galleries.length > 0 && <p className="body-lg muted" style={{ margin: 0 }}>Open a gallery to see every photo, {galleries.every((g) => g.sale?.on) ? 'then pick the ones you’d like to buy.' : 'heart your favourites and download what you need.'}</p>}
       </section>
 
       {galleries.length ? (
@@ -38,6 +38,7 @@ export default async function Galleries() {
                 <div>
                   <h2 className="gv-card-title">{g.title}</h2>
                   <p className="gv-card-meta">{meta}</p>
+                  {g.sale?.on && !closed && <p className="gv-card-meta">Pick the photos you’d like to buy</p>}
                   {closed ? (
                     <p className="gv-card-meta">Closed. Reply to any of our emails if you still need these.</p>
                   ) : g.expiresOn ? (

@@ -473,6 +473,8 @@ export const portalPayment = defineType({
   fields: [
     defineField({ name: 'label', type: 'string' }),
     defineField({ name: 'projectId', type: 'string' }),
+    defineField({ name: 'galleryId', title: 'Gallery (photo payments)', type: 'string' }),
+    defineField({ name: 'galleryTitle', type: 'string' }),
     defineField({ name: 'clientId', type: 'string' }),
     defineField({ name: 'kind', type: 'string' }),
     defineField({ name: 'amount', title: 'Amount before GST', type: 'number' }),

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { sendResumable } from '@/portal/resumable'
-import { formatBytes, MAX_PHOTO_BYTES, PHOTO_TYPES, THUMB_EDGE, WEB_EDGE, type GallerySet } from '../types'
+import { formatBytes, MAX_PHOTO_BYTES, PHOTO_TYPES, SALE_EDGE, THUMB_EDGE, WEB_EDGE, type GallerySet } from '../types'
 
 /**
  * Adds a shoot to a gallery straight from Josh's browser.
@@ -78,12 +78,12 @@ const free = (c: HTMLCanvasElement) => {
 }
 
 /** The original's pixel size plus its web copy and thumbnail. The thumbnail is drawn from the web copy: sharper, and quicker. */
-async function copies(file: File) {
+async function copies(file: File, edge: number) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const w = bmp.width
     const h = bmp.height
-    const web = await scaled(bmp, WEB_EDGE)
+    const web = await scaled(bmp, edge)
     bmp.close()
     try {
       const thumb = await scaled(web.canvas, THUMB_EDGE)
@@ -131,7 +131,7 @@ async function put(url: string, body: Blob, type: string, signal: AbortSignal) {
   throw new Error(last || 'upload failed')
 }
 
-export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: string; sets: GallerySet[]; sample: boolean; ro: boolean; /** Closed, it's one "Add photos" button (dragging photos over it opens it). */ startOpen?: boolean }) {
+export function Uploader({ id, sets, sample, ro, forSale = false, startOpen = true }: { id: string; /** Photos are for sale: only small previews are made for the client to see. */ forSale?: boolean; sets: GallerySet[]; sample: boolean; ro: boolean; /** Closed, it's one "Add photos" button (dragging photos over it opens it). */ startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen)
   const router = useRouter()
   const [setKey, setSetKey] = useState(sets[0]?._key ?? '')
@@ -274,7 +274,7 @@ export function Uploader({ id, sets, sample, ro, startOpen = true }: { id: strin
                 continue
               }
               try {
-                const c = await copies(file)
+                const c = await copies(file, forSale ? SALE_EDGE : WEB_EDGE)
                 const [driveId] = await Promise.all([
                   s.drive
                     ? toDrive(s.drive, file, ctl.signal, (n) => {

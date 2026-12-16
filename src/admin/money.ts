@@ -167,8 +167,8 @@ export function bills(projects: OfficeProject[], payments: PortalPayment[]): Bil
   for (const x of live) {
     const state = x.status === 'paid' ? 'paid' : x.status === 'processing' ? 'clearing' : 'open'
     out.push({
-      // A retainer payment has no project: it's listed under the client, and links to the client page.
-      ...(x.projectId ? who(x.projectId, x.projectTitle, x.clientId) : { projectId: '', project: 'Monthly retainer', clientId: x.clientId, client: x.clientName ?? 'Client not found' }),
+      // A retainer or photo payment has no project: it's listed under the client, and links to the client page.
+      ...(x.projectId ? who(x.projectId, x.projectTitle, x.clientId) : { projectId: '', project: x.kind === 'photos' ? x.projectTitle ?? 'Photos' : 'Monthly retainer', clientId: x.clientId, client: x.clientName ?? 'Client not found' }),
       key: x._id,
       label: `${x.label}${x.zohoInvoiceNumber ? ` · ${x.zohoInvoiceNumber}` : ''}`,
       source: 'payment',

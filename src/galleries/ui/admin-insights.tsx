@@ -13,11 +13,11 @@ const KIND: Record<string, string> = { client: 'Client', guest: 'Guest', admin: 
 const when = (iso: string) => fmtDate(iso, 'time')
 const stem = (name: string) => name.replace(/\.[^.]+$/, '')
 
-export function Favourites({ favs, photos }: { favs: FavouriteList[]; photos: AdminPhoto[] }) {
+export function Favourites({ favs, photos, selling }: { /** For sale: the list is what they've ticked but not yet asked for. */ selling?: boolean; favs: FavouriteList[]; photos: AdminPhoto[] }) {
   const byKey = new Map(photos.map((p) => [p.key, p]))
   return (
     <section className="p-card ga-panel" aria-labelledby="ga-fav-h">
-      <h2 id="ga-fav-h" className="a-h2">Favourites</h2>
+      <h2 id="ga-fav-h" className="a-h2">{selling ? 'Selected, not sent yet' : 'Favourites'}</h2>
       {favs.length ? (
         <ul className="ga-people">
           {favs.map((f, i) => {

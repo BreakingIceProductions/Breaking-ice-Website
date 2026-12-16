@@ -1,7 +1,7 @@
 'use client'
 
 import '../../app/css/crew-brief.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CrewBriefView, CrewReference } from '@/admin/crew'
 import { fmtDay } from '@/admin/dates'
 
@@ -192,22 +192,29 @@ function Walkthrough({ id, body }: { id: string; body: string }) {
 }
 
 /** The editor's brief on a contractor's project card. `preview` (Josh looking) shows the ticks without changing them. */
+/**
+ * The editor's brief on a contractor's project card, as pages: an overview first (the brief, the
+ * reference videos and every milestone at a glance), then one milestone at a time in detail, with
+ * the tips and the Resolve how-to beside it. `preview` (Josh looking) shows the ticks without changing them.
+ */
 export function CrewBrief({ projectId, brief, preview }: { projectId: string; brief: CrewBriefView; preview?: boolean }) {
   const [done, setDone] = useState(() => new Set(brief.steps.filter((s) => s.done).map((s) => s.key)))
   const [msg, setMsg] = useState('')
-  const firstOpen = brief.steps.find((s) => !done.has(s.key))?.key
-  const [openStep, setOpenStep] = useState<string | undefined>(firstOpen)
-  const [tab, setTab] = useState(0)
+  // -1 is the overview; 0..n-1 are the milestones.
+  const [page, setPage] = useState(-1)
+  const [tab, setTab] = useState(() => Math.max(0, brief.sections.findIndex((x) => /tip/i.test(x.heading))))
+  const steps = brief.steps
+  const firstOpen = steps.findIndex((s) => !done.has(s.key))
+  const count = steps.filter((s) => done.has(s.key)).length
 
   async function toggle(key: string, on: boolean) {
-    if (preview) return
+    if (preview) return false
     const before = done
     const next = new Set(done)
     if (on) next.add(key)
     else next.delete(key)
     setDone(next)
     setMsg('')
-    if (on) setOpenStep(brief.steps.find((s) => !next.has(s.key))?.key)
     const r = await fetch('/api/admin/crew-step', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -216,111 +223,157 @@ export function CrewBrief({ projectId, brief, preview }: { projectId: string; br
     if (!r?.ok) {
       setDone(before)
       setMsg('That didn’t save. Try again.')
+      return false
     }
+    return true
   }
 
-  const count = brief.steps.filter((s) => done.has(s.key)).length
-  const pct = brief.steps.length ? Math.round((count / brief.steps.length) * 100) : 0
-  const nowStep = brief.steps.find((s) => s.key === firstOpen)
-  const nowIndex = nowStep ? brief.steps.indexOf(nowStep) : -1
-  const tabs = useMemo(() => brief.sections, [brief.sections])
+  const go = (n: number) => {
+    setPage(n)
+    setMsg('')
+    if (typeof window !== 'undefined') document.getElementById(`cb-${projectId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  async function finish(i: number) {
+    const ok = await toggle(steps[i].key, true)
+    if (ok || preview) go(i + 1 < steps.length ? i + 1 : -1)
+  }
+
+  const step = page >= 0 ? steps[page] : undefined
+  const isDone = step ? done.has(step.key) : false
 
   return (
-    <div className="cb">
-      {brief.steps.length > 0 && (
-        <div className="cb-hero">
-          <div className="cb-ring" style={{ ['--pct' as string]: `${pct}%` }} aria-label={`${count} of ${brief.steps.length} steps done`}>
-            <span>{count}/{brief.steps.length}</span>
+    <div className="cb" id={`cb-${projectId}`}>
+      {steps.length > 0 && (
+        <nav className="cb-stepper" aria-label="Brief pages">
+          <button type="button" className={page === -1 ? 'is-on' : ''} onClick={() => go(-1)}>
+            Overview
+          </button>
+          {steps.map((s, i) => (
+            <button
+              key={s.key}
+              type="button"
+              className={`${page === i ? 'is-on' : ''}${done.has(s.key) ? ' is-done' : ''}${i === firstOpen ? ' is-now' : ''}`}
+              onClick={() => go(i)}
+              aria-label={`Step ${i + 1}: ${s.title}${done.has(s.key) ? ' (done)' : ''}`}
+            >
+              {done.has(s.key) ? '✓' : i + 1}
+            </button>
+          ))}
+          <span className="cb-stepper-count small muted">
+            {count} of {steps.length} done
+          </span>
+        </nav>
+      )}
+
+      {page === -1 ? (
+        <div className="cb-overview">
+          <div className="cb-hero">
+            <div className="cb-ring" style={{ ['--pct' as string]: `${steps.length ? (count / steps.length) * 100 : 0}%` }} aria-hidden>
+              <span>
+                {count}/{steps.length}
+              </span>
+            </div>
+            <div className="stack min0 gap-1">
+              <span className="cb-eyebrow">{firstOpen >= 0 ? (count ? 'Pick up where you left off' : 'Start here') : 'All steps done'}</span>
+              <strong className="cb-hero-title">{firstOpen >= 0 ? `Step ${firstOpen + 1}: ${steps[firstOpen].title}` : 'Nice work. Josh will take it from here.'}</strong>
+            </div>
+            {firstOpen >= 0 && (
+              <button type="button" className="cb-btn" onClick={() => go(firstOpen)}>
+                {count ? 'Continue' : 'Start step 1'} →
+              </button>
+            )}
           </div>
-          <div className="stack min0 gap-1">
-            <span className="cb-eyebrow">{nowStep ? `Up next · step ${nowIndex + 1}` : 'All steps done'}</span>
-            <strong className="cb-hero-title">{nowStep ? nowStep.title : 'Nice work. Josh will take it from here.'}</strong>
-            {nowStep?.due && <span className="small muted">Due {fmtDay(nowStep.due)}</span>}
-          </div>
-          {nowStep && (
-            <a className="cb-btn" href={`#st-${nowStep.key}`} onClick={() => setOpenStep(nowStep.key)}>
-              Go to it
-            </a>
+
+          {brief.intro && (
+            <section className="stack gap-2">
+              <h3 className="cb-h">The brief</h3>
+              <BriefText text={brief.intro} />
+            </section>
+          )}
+
+          {brief.references.length > 0 && (
+            <section className="stack gap-2">
+              <h3 className="cb-h">Watch these first</h3>
+              <div className="cb-refs">
+                {brief.references.map((r, i) => (
+                  <Reference key={r.key} r={r} n={i + 1} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {steps.length > 0 && (
+            <section className="stack gap-2">
+              <h3 className="cb-h">The steps at a glance</h3>
+              <ol className="cb-glance">
+                {steps.map((s, i) => (
+                  <li key={s.key} className={`${done.has(s.key) ? 'is-done' : ''}${i === firstOpen ? ' is-now' : ''}`}>
+                    <button type="button" onClick={() => go(i)}>
+                      <span className="cb-dot" aria-hidden>{done.has(s.key) ? '✓' : i + 1}</span>
+                      <strong>{s.title}</strong>
+                      <span className="small muted">{s.due ? `Due ${fmtDay(s.due)}` : done.has(s.key) ? 'Done' : i === firstOpen ? 'Up next' : ''}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
         </div>
-      )}
-
-      {brief.references.length > 0 && (
-        <section className="stack gap-2">
-          <h3 className="cb-h">Watch these first</h3>
-          <div className="cb-refs">
-            {brief.references.map((r, i) => (
-              <Reference key={r.key} r={r} n={i + 1} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {brief.intro && (
-        <section className="stack gap-2">
-          <h3 className="cb-h">The brief</h3>
-          <BriefText text={brief.intro} />
-        </section>
-      )}
-
-      {brief.steps.length > 0 && (
-        <section className="stack gap-2">
-          <h3 className="cb-h">
-            Milestones <span className="muted">· {count} of {brief.steps.length} done</span>
-          </h3>
-          <ol className="cb-steps">
-            {brief.steps.map((s, i) => {
-              const isDone = done.has(s.key)
-              const isOpen = openStep === s.key
-              return (
-                <li key={s.key} id={`st-${s.key}`} className={`cb-step${isDone ? ' is-done' : ''}${s.key === firstOpen ? ' is-now' : ''}`}>
-                  <span className="cb-dot" aria-hidden>{isDone ? '✓' : i + 1}</span>
-                  <div className="cb-step-body">
-                    <button type="button" className="cb-step-head" aria-expanded={isOpen} onClick={() => setOpenStep(isOpen ? undefined : s.key)}>
-                      <strong>{s.title}</strong>
-                      <span className="small muted">
-                        {s.due ? `Due ${fmtDay(s.due)}` : ''}
-                        <span className="cb-chev" aria-hidden>{isOpen ? '−' : '+'}</span>
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div className="cb-step-detail">
-                        {s.detail && <BriefText text={s.detail} />}
-                        <label className="cb-check">
-                          <input type="checkbox" checked={isDone} disabled={preview} onChange={(e) => toggle(s.key, e.target.checked)} />
-                          {isDone ? 'Done' : 'Mark this step done'}
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-          {msg && (
-            <p className="small m0" role="alert">
-              {msg}
-            </p>
-          )}
-        </section>
-      )}
-
-      {tabs.length > 0 && (
-        <section className="stack gap-2">
-          <div className="cb-tabs" role="tablist">
-            {tabs.map((x, i) => (
-              <button key={x.key} type="button" role="tab" aria-selected={tab === i} className={tab === i ? 'is-on' : ''} onClick={() => setTab(i)}>
-                {x.heading}
+      ) : step ? (
+        <div className="cb-focus">
+          <article className="cb-card">
+            <span className="cb-eyebrow">
+              Step {page + 1} of {steps.length}
+              {isDone ? ' · done' : ''}
+            </span>
+            <h3 className="cb-card-title">{step.title}</h3>
+            {step.due && <span className="small muted">Due {fmtDay(step.due)}</span>}
+            {step.detail && <BriefText text={step.detail} />}
+            {msg && (
+              <p className="small m0" role="alert">
+                {msg}
+              </p>
+            )}
+            <div className="cb-card-nav">
+              <button type="button" className="cb-btn-quiet" onClick={() => go(page - 1)}>
+                ← {page === 0 ? 'Overview' : 'Back'}
               </button>
-            ))}
-          </div>
-          {tabs[tab] && (
-            <div role="tabpanel" className="cb-panel">
-              <Walkthrough key={tabs[tab].key} id={`${projectId}-${tabs[tab].key}`} body={tabs[tab].body} />
+              {isDone ? (
+                <>
+                  <button type="button" className="cb-btn-quiet" disabled={preview} onClick={() => toggle(step.key, false)}>
+                    Not done yet
+                  </button>
+                  <button type="button" className="cb-btn" onClick={() => go(page + 1 < steps.length ? page + 1 : -1)}>
+                    {page + 1 < steps.length ? 'Next step →' : 'Back to overview'}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="cb-btn" onClick={() => finish(page)} title={preview ? 'Thomas ticks this; your preview just moves on' : undefined}>
+                  {page + 1 < steps.length ? 'Done, next step →' : 'Done, finish'}
+                </button>
+              )}
             </div>
+          </article>
+
+          {brief.sections.length > 0 && (
+            <aside className="cb-side" aria-label="Tips and how-tos">
+              <div className="cb-tabs" role="tablist">
+                {brief.sections.map((x, i) => (
+                  <button key={x.key} type="button" role="tab" aria-selected={tab === i} className={tab === i ? 'is-on' : ''} onClick={() => setTab(i)}>
+                    {x.heading}
+                  </button>
+                ))}
+              </div>
+              {brief.sections[tab] && (
+                <div role="tabpanel" className="cb-panel">
+                  <Walkthrough key={brief.sections[tab].key} id={`${projectId}-${brief.sections[tab].key}`} body={brief.sections[tab].body} />
+                </div>
+              )}
+            </aside>
           )}
-        </section>
-      )}
+        </div>
+      ) : null}
     </div>
   )
 }
