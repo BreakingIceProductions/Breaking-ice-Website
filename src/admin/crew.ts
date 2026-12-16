@@ -20,7 +20,8 @@ export type CrewGallery = { id: string; title: string; date?: string; count: num
 export type CrewDate = { key: string; projectId: string; projectTitle: string; org: string; kind: 'shoot' | 'travel' | 'meeting' | 'other' | 'milestone'; label: string; start: string; end?: string; time?: string; location?: string }
 export type CrewStep = { key: string; title: string; detail?: string; due?: string; done: boolean }
 export type CrewSection = { key: string; heading: string; body: string }
-export type CrewBriefView = { intro?: string; steps: CrewStep[]; sections: CrewSection[] }
+export type CrewReference = { key: string; title: string; url: string; note?: string }
+export type CrewBriefView = { intro?: string; references: CrewReference[]; steps: CrewStep[]; sections: CrewSection[] }
 export type CrewProject = { id: string; title: string; org: string; stage: string; archived: boolean; startDate?: string; brief?: CrewBriefView; dates: CrewDate[]; versions: CrewVersion[]; galleries: CrewGallery[] }
 
 const decode = (v: string) => {
@@ -56,9 +57,12 @@ function briefOf(p: OfficeProject): CrewBriefView | undefined {
     .filter((st) => st?._key && st.title)
     .map((st) => ({ key: st._key, title: st.title as string, ...(st.detail && { detail: st.detail }), ...(st.due && { due: st.due }), done: done.has(st._key) }))
   const sections = (b.sections ?? []).filter((x) => x?._key && x.heading).map((x) => ({ key: x._key, heading: x.heading as string, body: x.body ?? '' }))
+  const references = (b.references ?? [])
+    .filter((r) => r?._key && r.title && typeof r.url === 'string' && r.url.startsWith('https://'))
+    .map((r) => ({ key: r._key, title: r.title as string, url: r.url as string, ...(r.note && { note: r.note }) }))
   const intro = b.intro?.trim()
-  if (!intro && !steps.length && !sections.length) return undefined
-  return { ...(intro && { intro }), steps, sections }
+  if (!intro && !references.length && !steps.length && !sections.length) return undefined
+  return { ...(intro && { intro }), references, steps, sections }
 }
 
 /** The video versions, newest first, each linked to its review room when it has one. */

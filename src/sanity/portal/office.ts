@@ -112,6 +112,24 @@ export const officeFields = [
     fields: [
       defineField({ name: 'intro', title: 'The brief', type: 'text', rows: 6 }),
       defineField({
+        name: 'references',
+        title: 'Watch these first',
+        description: 'Reference videos. Paste an Instagram post or reel link, or a Vimeo link, and it plays right on the page.',
+        type: 'array',
+        of: [
+          defineArrayMember({
+            type: 'object',
+            name: 'crewReference',
+            fields: [
+              defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
+              defineField({ name: 'url', title: 'Link', type: 'url', validation: (r) => r.required().uri({ scheme: ['https'] }) }),
+              defineField({ name: 'note', title: 'What to look for', type: 'string' }),
+            ],
+            preview: { select: { title: 'title', subtitle: 'url' } },
+          }),
+        ],
+      }),
+      defineField({
         name: 'steps',
         title: 'Steps (milestones)',
         type: 'array',
