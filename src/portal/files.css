@@ -304,9 +304,9 @@ span.fx-tchev { cursor: default; }
 .fxc-grid { padding: 0 16px; }
 .fxc-shards { --fxc-mark-right: #18202f; --fxc-base: #efe9df; --fxc-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23d6cbb8'%3E%3Cpolygon points='4,4 14,4 14,19 4,26'/%3E%3Cpolygon points='18,4 28,4 28,19 18,26'/%3E%3Cpolygon points='36,36 46,36 46,51 36,58'/%3E%3Cpolygon points='50,36 60,36 60,51 50,58'/%3E%3C/g%3E%3C/svg%3E");
   position: relative; isolation: isolate; background: var(--fxc-base); }
-/* The houndstooth shard field fades in from left (plain) to right (full pattern). */
+/* The houndstooth shard field is full at both edges and fades to plain behind the mark in the middle. */
 .fxc-shards::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fxc-field) 0 0 / 48px 48px repeat;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / .35) 35%, #000 100%); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / .35) 35%, #000 100%); }
+  -webkit-mask-image: linear-gradient(to right, #000 0%, rgb(0 0 0 / .35) 32%, transparent 50%, rgb(0 0 0 / .35) 68%, #000 100%); mask-image: linear-gradient(to right, #000 0%, rgb(0 0 0 / .35) 32%, transparent 50%, rgb(0 0 0 / .35) 68%, #000 100%); }
 .fxc-crest { display: grid; justify-items: center; gap: 12px; padding: 12px; text-align: center; }
 .fxc-crest-name { font-size: 17px; font-weight: 700; line-height: 1.2; color: #18202f; text-wrap: balance; }
 :root[data-theme='dark'] .admin .fxc-shards { --fxc-mark-right: #f3f0ea; --fxc-base: #0c111a; --fxc-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23222c40'%3E%3Cpolygon points='4,4 14,4 14,19 4,26'/%3E%3Cpolygon points='18,4 28,4 28,19 18,26'/%3E%3Cpolygon points='36,36 46,36 46,51 36,58'/%3E%3Cpolygon points='50,36 60,36 60,51 50,58'/%3E%3C/g%3E%3C/svg%3E"); }
