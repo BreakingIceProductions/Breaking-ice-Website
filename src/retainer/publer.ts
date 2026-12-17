@@ -252,3 +252,21 @@ export async function publerPieces(workspaceId: string | undefined, from: string
     return { pieces: [], note: noteFor(e) }
   }
 }
+
+/** The Publer workspaces this API key can read, for the back-office picker. Empty when Publer isn't connected or didn't answer. */
+export async function publerWorkspaces(): Promise<{ id: string; name: string }[]> {
+  if (!publerReady()) return []
+  try {
+    const res = await fetch(BASE + 'workspaces', {
+      headers: { Authorization: `Bearer-API ${process.env.PUBLER_API_KEY}`, Accept: 'application/json' },
+      next: { revalidate: 900 },
+    })
+    if (!res.ok) return []
+    const body = (await res.json()) as { id?: string | number; name?: string }[] | { workspaces?: { id?: string | number; name?: string }[] }
+    const list = Array.isArray(body) ? body : (body.workspaces ?? [])
+    return list.filter((w) => w.id !== undefined).map((w) => ({ id: String(w.id), name: w.name?.trim() || String(w.id) }))
+  } catch (e) {
+    console.error('[publer] workspaces failed', e)
+    return []
+  }
+}

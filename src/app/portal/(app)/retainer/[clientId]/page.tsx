@@ -75,7 +75,7 @@ export default async function RetainerPage({ params, searchParams }: Props) {
   const eb = (text: string) => (brand ? <span className="nb-eyebrow" aria-hidden="true">{text}</span> : null)
 
   const body = (
-    <div className={`wrap rt-page${brand ? ' nb-body' : ''}`} style={brand ? undefined : (accentVars(c.retainer.accent) as React.CSSProperties)}>
+    <div className={`wrap rt-page${brand ? ' nb-body' : ''}`} style={brand ? undefined : (accentVars(undefined) as React.CSSProperties)}>
       {!brand && (
         <header className="rt-head">
           {logo && (
