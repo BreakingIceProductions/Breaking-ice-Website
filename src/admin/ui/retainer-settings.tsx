@@ -58,11 +58,10 @@ export function RetainerSettingsForm({ clientId, settings, readOnly }: { clientI
     if (bad) return setMsg('Colours must look like #1f6feb.')
     setBusy(true)
     setMsg('')
-    const { displayName, fonts, active, perMonth, rollover, publerWorkspaceId, accent, startMonth, endMonth } = f
-    const brand = { displayName: displayName.trim(), fonts, ...Object.fromEntries(BRAND_COLOURS.map((k) => [k, f.colours[k].trim()])) }
+    const { active, perMonth, rollover, publerWorkspaceId, accent, startMonth, endMonth } = f
     const r = await postJson('/api/admin/retainer/settings', {
       clientId,
-      settings: { active, rollover, startMonth, endMonth, perMonth: Number(perMonth) || 0, publerWorkspaceId: publerWorkspaceId.trim(), accent: accent.trim(), brand },
+      settings: { active, rollover, startMonth, endMonth, perMonth: Number(perMonth) || 0, publerWorkspaceId: publerWorkspaceId.trim(), accent: accent.trim() },
     })
     setBusy(false)
     if (!r.ok) return setMsg(r.message || 'That didn’t save. Reload the page and try again.')
@@ -101,46 +100,7 @@ export function RetainerSettingsForm({ clientId, settings, readOnly }: { clientI
             <label htmlFor="rt-ws">Publer workspace ID</label>
             <input id="rt-ws" className="input" autoComplete="off" spellCheck={false} value={f.publerWorkspaceId} onChange={(e) => set('publerWorkspaceId', e.target.value)} placeholder="Empty: no social posts" />
           </div>
-          <div className="field">
-            <label htmlFor="rt-accent">Brand colour</label>
-            <div className="rt-color">
-              <input type="color" aria-label="Pick the brand colour" value={/^#[0-9a-fA-F]{6}$/.test(f.accent) ? f.accent : '#1f6feb'} onChange={(e) => set('accent', e.target.value)} />
-              <input id="rt-accent" className="input" autoComplete="off" spellCheck={false} value={f.accent} onChange={(e) => set('accent', e.target.value.trim().slice(0, 7))} placeholder="#1f6feb" aria-invalid={badAccent || undefined} />
-            </div>
-          </div>
         </div>
-        <fieldset className="rt-fieldset rt-brand-set">
-          <legend className="p-label">Brand</legend>
-          <p className="small muted rt-brand-note">
-            Optional. Fill these in and their retainer page wears the client’s own design system, with Breaking Ice as a small credit. Leave them all empty for the Breaking Ice look. Logo files are set in the editor, under the client’s Retainer, Brand.
-          </p>
-          <div className="rt-form">
-            <div className="field">
-              <label htmlFor="rt-bname">Name on the page</label>
-              <input id="rt-bname" className="input" autoComplete="off" value={f.displayName} onChange={(e) => set('displayName', e.target.value.slice(0, 80))} placeholder="e.g. North-Wright Air" />
-            </div>
-            <div className="field">
-              <label htmlFor="rt-bfonts">Type</label>
-              <select id="rt-bfonts" className="input" value={f.fonts} onChange={(e) => set('fonts', e.target.value === 'geometric' ? 'geometric' : 'breaking-ice')}>
-                <option value="breaking-ice">Breaking Ice type</option>
-                <option value="geometric">Geometric: Jost headings, Montserrat body</option>
-              </select>
-            </div>
-            {BRAND_COLOURS.map((k) => {
-              const v = f.colours[k]
-              const invalid = Boolean(v) && !HEX.test(v)
-              return (
-                <div className="field" key={k}>
-                  <label htmlFor={`rt-b-${k}`}>{COLOUR_LABEL[k].label} <span className="muted small">({COLOUR_LABEL[k].hint})</span></label>
-                  <div className="rt-color">
-                    <input type="color" aria-label={`Pick: ${COLOUR_LABEL[k].label}`} value={HEX.test(v) ? v : '#ffffff'} onChange={(e) => setColour(k, e.target.value)} />
-                    <input id={`rt-b-${k}`} className="input" autoComplete="off" spellCheck={false} value={v} onChange={(e) => setColour(k, e.target.value.trim().slice(0, 7))} placeholder="#rrggbb" aria-invalid={invalid || undefined} />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </fieldset>
       </fieldset>
       {!readOnly && (
         <div className="row-wrap">

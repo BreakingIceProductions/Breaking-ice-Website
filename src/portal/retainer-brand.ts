@@ -25,8 +25,13 @@ export function brandImageUrl(img: BrandImage | undefined, w: number): string | 
   return portalImage(img as SanityImage, w) ?? img.url
 }
 
+const BRAND_PAGES_OFF = true
+
 /** Null when the client has no brand set: the page keeps the Breaking Ice look. */
 export function resolveBrand(c: { organizationName: string; retainer: RetainerSettings }): ResolvedBrand | null {
+  // Josh, Dec 17 2026: retainer pages no longer wear the client's design system. Breaking Ice look,
+  // with the client's logo in a few spots. Brand data stays stored but unused; return early.
+  if (BRAND_PAGES_OFF) return null
   const b = c.retainer.brand
   if (!b) return null
   return {

@@ -26,7 +26,7 @@ export async function retainerCardsFor(session: Session): Promise<RetainerCard[]
         organizationName: brand?.name ?? c.organizationName,
         logo: brand?.markSmall ? undefined : portalImage(c.logo, 120),
         mark: brand?.markSmall,
-        accent: c.retainer.brand?.accent ?? c.retainer.accent,
+        accent: undefined,
         done: v?.done ?? 0,
         total: v ? v.perMonth + v.carried : c.retainer.perMonth,
       }
