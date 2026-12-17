@@ -166,7 +166,7 @@ export default async function Projects({ searchParams }: Props) {
         <div className="p-card">
           <p className="a-empty m0">
             {!projects.length ? (
-              <>No projects yet. A lead becomes a project when its quote is signed; see <Link className="text-link" href="/admin/leads">Leads &amp; Quotes</Link>.</>
+              <>No projects yet. A lead becomes a project when its quote is signed; see the <Link className="text-link" href="/admin/pipeline">Pipeline</Link>.</>
             ) : archived ? (
               'Nothing archived yet.'
             ) : (

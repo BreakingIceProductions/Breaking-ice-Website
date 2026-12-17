@@ -116,7 +116,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
 
   return (
     <div className="a-page">
-      <Breadcrumb trail={[{ label: 'Leads & Quotes', href: '/admin/leads' }]} />
+      <Breadcrumb trail={[{ label: 'Pipeline', href: '/admin/pipeline' }]} />
 
       <header className="a-head">
         <div className="stack ap-gap-2 ap-minw0">
@@ -143,7 +143,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
       {p.archived && (
         <div className="sc-chips" role="status">
           <Chip tone="muted" label={`Archived${reason ? `: ${reason}` : ''}`}>Archived{reason ? ` · ${reason}` : ''}</Chip>
-          <HelpTip label="About bringing a lead back">Bring them back from Won and lost on <Link className="text-link" href="/admin/leads">Leads &amp; Quotes</Link>.</HelpTip>
+          <HelpTip label="About bringing a lead back">Bring them back from Won and lost leads under the <Link className="text-link" href="/admin/pipeline">Pipeline</Link> board.</HelpTip>
         </div>
       )}
 

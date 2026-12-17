@@ -548,7 +548,7 @@ export function LeadArchive({ projectId, name, label = 'Archive' }: { projectId:
     if (!r.ok) return setError(failed(r.status))
     dialog.current?.close()
     if (r.data.sample) return notify(SAMPLE)
-    router.push('/admin/leads')
+    router.push('/admin/pipeline')
     router.refresh()
   }
 
@@ -571,7 +571,7 @@ export function LeadArchive({ projectId, name, label = 'Archive' }: { projectId:
             <span className="eyebrow">Archive · {reason.title}</span>
             <h2 id="ld-archive-h" className="a-h2 a-h2-lg">Archive {name}?</h2>
             <p className="small m0">
-              They leave the board and stop counting in your pipeline and reminders. Nothing is sent to them, and you can bring them back from Won and lost on Leads & Quotes.
+              They leave the board and stop counting in your pipeline and reminders. Nothing is sent to them, and you can bring them back from Won and lost leads under the Pipeline board.
               {reason.declined && ' This one counts as declined in your win rate.'}
             </p>
             {error && <p className="err" role="alert">{error}</p>}
@@ -648,7 +648,7 @@ export function LeadForm() {
       {msg && <p id="nl-msg" ref={msgRef} tabIndex={-1} className={`m0 ${msg.bad ? 'err' : 'small'}`} role={msg.bad ? 'alert' : 'status'}>{msg.text}</p>}
       <div className="btn-row sc-form-foot">
         <button type="submit" className="btn sa-copper" disabled={busy}>{busy ? 'Adding…' : 'Add lead'}</button>
-        <a className="btn btn-secondary" href="/admin/leads">Cancel</a>
+        <a className="btn btn-secondary" href="/admin/pipeline">Cancel</a>
         <HelpTip label="About adding a lead">Adding a lead sends them nothing. A company you already have is matched by its name or by this email; otherwise a new client is made with this one contact. Leave the project title empty to call it “{defaultTitle}”.</HelpTip>
       </div>
     </form>

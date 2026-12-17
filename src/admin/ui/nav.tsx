@@ -110,10 +110,8 @@ export function AdminNav({ needs: initial = 0, id = 'a-nav' }: { needs?: number;
     {
       label: 'Work',
       items: [
-        // New quote lives on Leads & Quotes as a button; the builder still counts as part of this item.
-        { href: '/admin/leads', label: 'Leads & Quotes', icon: 'leads', on: at('/admin/leads', '/admin/proposals') },
-        // Projects has three views: Board, List and Retainers.
-        { href: '/admin/pipeline', label: 'Projects', icon: 'projects', on: at('/admin/pipeline', '/admin/projects', '/admin/retainers') },
+        // Leads and projects on one board (Sales, then Production), with List and Retainers views. Lead, quote and project pages count as part of it.
+        { href: '/admin/pipeline', label: 'Pipeline', icon: 'projects', on: at('/admin/pipeline', '/admin/leads', '/admin/proposals', '/admin/projects', '/admin/retainers') },
         // Clients and People are one item (the "Clients | People" pill); each client card carries its portal status.
         { href: '/admin/clients', label: 'Clients', icon: 'finder', on: at('/admin/clients', '/admin/contacts', '/admin/portals') },
       ],

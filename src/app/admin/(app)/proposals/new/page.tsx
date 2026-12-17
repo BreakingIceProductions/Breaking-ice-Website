@@ -13,7 +13,7 @@ export default async function NewProposal() {
   await requireAdmin()
   return (
     <div className="a-page a-page-wide pb-page">
-      <Breadcrumb trail={[{ label: 'Leads & Quotes', href: '/admin/leads' }]} />
+      <Breadcrumb trail={[{ label: 'Pipeline', href: '/admin/pipeline' }]} />
       <header className="a-head">
         <div className="sd-head-row">
           <h1 className="a-h1 sa-h1">Quote builder</h1>

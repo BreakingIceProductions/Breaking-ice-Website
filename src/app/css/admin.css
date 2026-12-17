@@ -528,11 +528,18 @@
 /* One row of fixed-width columns that scrolls sideways. `position: relative` makes it the columns' offset parent, for the jump buttons. */
 .bd-scroll { position: relative; overflow-x: auto; padding: 2px 2px var(--space-3); scroll-padding-left: 2px; }
 .bd-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.bd { display: flex; gap: var(--space-3); align-items: stretch; width: max-content; }
-.bd > .bd-col { flex: 0 0 264px; width: 264px; }
-.bd > .bd-col.is-folded { flex-basis: 150px; width: 150px; }
-/* First column of the next group: a wider gap, no rule. */
-.bd > .bd-col-starts { margin-left: var(--space-6); }
+.bd { display: flex; gap: var(--space-6); align-items: stretch; width: max-content; }
+/* Each group (Sales, Production) is its own run of columns under a label; a rule and a wide gap split them. */
+.bd-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.bd-group + .bd-group { position: relative; }
+.bd-group + .bd-group::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--space-6) / -2); border-left: 1px solid var(--a-hairline-strong); }
+.bd-group-head { margin: 0; padding: 0 2px; font-size: var(--a-fs-label); line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; color: var(--a-muted); }
+.bd-group-head strong { color: var(--a-text); font-weight: 700; }
+.bd-group-cols { display: flex; gap: var(--space-3); align-items: stretch; flex: 1; }
+.bd-group-cols > .bd-col { flex: 0 0 264px; width: 264px; }
+.bd-group-cols > .bd-col.is-folded { flex-basis: 150px; width: 150px; }
+/* Sales columns sit on a quieter ground so the two halves read apart at a glance. */
+.bd-group-sales .bd-col { background: var(--a-tint); }
 .bd-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .bd-sum { margin: 0; font-size: var(--a-fs-sm); line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bd-on { flex: none; min-height: 28px; padding: 0 10px; border: 1px solid var(--a-hairline-strong); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: var(--a-fs-label); font-weight: 600; white-space: nowrap; cursor: pointer; }

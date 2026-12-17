@@ -10,7 +10,7 @@ import { StageControl } from './stage-control'
 import { StageDialog, type Stage } from './stage-dialog'
 import { DaysChip } from './viz-c'
 
-type Column = Stage & { hint: string; /** Fold the column down to a header until it's opened. */ quiet?: boolean; /** Columns sharing a group sit together, with a divider and a jump button per group. */ group?: string }
+type Column = Stage & { hint: string; /** Fold the column down to a header until it's opened. */ quiet?: boolean; /** Columns sharing a group sit together, with a divider and a jump button per group. */ group?: string; /** A sales column: lead-style cards (the person, what they want, when you last spoke). */ leads?: boolean; /** The line under the title, in place of the column total. */ note?: string }
 
 const total = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`
 const money = (n?: number) => (n ? `$${Math.round(n).toLocaleString('en-CA')}` : 'No quote total')
@@ -22,7 +22,7 @@ const inStage = (d: number | null) => (d == null ? '' : d === 0 ? 'Today in stag
  * to its new column at once and goes back if the move fails. Click a card for its checklist,
  * money and links. The columns sit in one row that scrolls sideways.
  */
-export function Board({ columns, cards, stages, empty, archive, leads }: { columns: Column[]; cards: BoardCard[]; stages: Stage[]; empty: string; /** The archive bar. Dropping a card on it files the project away. */ archive?: React.ReactNode; /** The Leads & Quotes board: cards show the person, what they want, the budget and when you last spoke; column totals are quoted value. */ leads?: boolean }) {
+export function Board({ columns, cards, stages, empty, archive, leads: allLeads, groupNotes }: { columns: Column[]; cards: BoardCard[]; stages: Stage[]; empty: string; /** A line under each group's name, by group. */ groupNotes?: Record<string, string>; /** The archive bar. Dropping a card on it files the project away. */ archive?: React.ReactNode; /** The Leads & Quotes board: cards show the person, what they want, the budget and when you last spoke; column totals are quoted value. */ leads?: boolean }) {
   const router = useRouter()
   const [over, setOver] = useState<string | null>(null)
   const [move, setMove] = useState<{ card: BoardCard; to: Stage } | null>(null)
@@ -145,7 +145,19 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
       )}
       <div className="bd-scroll" ref={scroller} tabIndex={0} role="group" aria-label="Board, scrolls sideways">
         <div className="bd">
-          {columns.map((col, ci) => {
+          {columns.reduce<{ group?: string; cols: { col: Column; ci: number }[] }[]>((acc, col, ci) => {
+            const last = acc[acc.length - 1]
+            if (last && last.group === col.group) last.cols.push({ col, ci })
+            else acc.push({ group: col.group, cols: [{ col, ci }] })
+            return acc
+          }, []).map((g) => (
+          <div key={g.cols[0].col.value} className={`bd-group${g.group ? ` bd-group-${g.group.toLowerCase()}` : ''}`}>
+            {g.group && groups.length > 1 && (
+              <p className="bd-group-head"><strong>{g.group}</strong>{groupNotes?.[g.group] && <span> · {groupNotes[g.group]}</span>}</p>
+            )}
+            <div className="bd-group-cols">
+          {g.cols.map(({ col, ci }) => {
+            const leads = col.leads ?? allLeads
             const list = cards.filter((c) => stageOf(c) === col.value)
             const folded = Boolean(col.quiet) && !shown.includes(col.value)
             const worth = list.reduce((n, c) => n + (c.amount ?? 0), 0)
@@ -157,7 +169,9 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
                   <h2 className="bd-col-title" tabIndex={-1}>{col.title}</h2>
                   <span className="bd-count">{list.length}</span>
                 </header>
-                {leads ? (
+                {col.note ? (
+                  <p className="bd-sum">{col.note}</p>
+                ) : leads ? (
                   <p className={`bd-sum${worth ? '' : ' bd-sum-none'}`} title="The total of the quote amounts on these cards. Cards with no quote total add nothing.">{worth ? <>{total(worth)} <span className="bd-sum-label">quoted</span></> : 'No quotes yet'}</p>
                 ) : worth > 0 && <p className="bd-sum">{total(worth)}</p>}
                 {folded ? (
@@ -173,7 +187,7 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
                           onDragEnd={() => { dragId.current = null; setOver(null) }}>
                           {/* Client, title, money, then progress and age as small marks. The next step is on hover and in the card's window. */}
                           {leads ? (
-                          <button type="button" className="bd-open sc-card-open bd-lead" title={`Next: ${nextOf(c)}`} onClick={() => open(c)}>
+                          <button type="button" className="bd-open sc-card-open bd-lead" title={`Next: ${nextOf(c)}`} onClick={() => router.push(c.href)}>
                             <strong className="bd-title">{c.person || c.client}</strong>
                             {c.person && <span className="bd-lead-co">{c.client}</span>}
                             <span className="bd-lead-want">{c.type ?? c.title}</span>
@@ -187,7 +201,7 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
                             )}
                           </button>
                           ) : (
-                          <button type="button" className="bd-open sc-card-open" title={`Next: ${nextOf(c)}`} onClick={() => open(c)}>
+                          <button type="button" className="bd-open sc-card-open" title={`Next: ${nextOf(c)}`} onClick={() => router.push(c.href)}>
                             <span className="a-client">{c.client}</span>
                             <strong className="bd-title">{c.title}</strong>
                             {(c.amount || c.budget) && <span className="bd-amount">{!c.amount && c.budget ? <><span className="sr-only">Budget </span>{c.budget}</> : money(c.amount)}</span>}
@@ -211,6 +225,9 @@ export function Board({ columns, cards, stages, empty, archive, leads }: { colum
               </section>
             )
           })}
+            </div>
+          </div>
+          ))}
         </div>
       </div>
 

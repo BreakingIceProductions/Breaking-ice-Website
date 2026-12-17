@@ -153,6 +153,28 @@ export function pipelineTiles(projects: OfficeProject[]) {
   }
 }
 
+/** How likely each sales stage is to sign, for "likely to sign". */
+export const SIGN_CHANCE: Record<string, number> = { lead: 0.1, call: 0.25, proposal: 0.4, quoted: 0.5 }
+/** The middle of each budget range, used for a lead's value until it has a quote total. */
+const BUDGET_MIDDLE: Record<string, number> = { 'under-5k': 2500, '5k-10k': 7500, '10k-30k': 20000, '30k-100k': 65000, '100k-plus': 100000 }
+
+/**
+ * "Likely to sign": each open lead's value times its stage's chance to sign. Value is the quote total once there
+ * is one, else the middle of their budget range. Leads with neither add nothing and are counted as `noValue`.
+ */
+export function likelyToSign(projects: OfficeProject[]) {
+  const open = projects.filter((p) => !p.archived && isSalesStage(p.pipelineStage))
+  const value = (p: OfficeProject) => p.quoteAmount || BUDGET_MIDDLE[p.office.lead?.budget ?? ''] || 0
+  const byStage: Record<string, number> = {}
+  let sum = 0
+  for (const p of open) {
+    const v = value(p) * (SIGN_CHANCE[p.pipelineStage] ?? 0)
+    byStage[p.pipelineStage] = (byStage[p.pipelineStage] ?? 0) + v
+    sum += v
+  }
+  return { sum, byStage, open: open.length, noValue: open.filter((p) => !value(p)).length }
+}
+
 /** The newest Gmail message with a client's people, from the Emails list (mine: Josh sent it). */
 export type LastMail = { at: string; mine: boolean }
 
