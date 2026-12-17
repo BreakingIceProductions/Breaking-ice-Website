@@ -31,7 +31,7 @@ const COLOUR_LABEL: Record<BrandColour, { label: string; hint: string }> = {
 }
 
 /** The retainer's settings: on/off, deliverables a month, rollover, Publer workspace, brand colour, first and last month. */
-export function RetainerSettingsForm({ clientId, settings, readOnly }: { clientId: string; settings: RetainerSettings; readOnly?: boolean }) {
+export function RetainerSettingsForm({ clientId, settings, readOnly, workspaces = [] }: { clientId: string; settings: RetainerSettings; readOnly?: boolean; workspaces?: { id: string; name: string }[] }) {
   const router = useRouter()
   const [f, setF] = useState<Form>({
     active: settings.active,
@@ -97,8 +97,18 @@ export function RetainerSettingsForm({ clientId, settings, readOnly }: { clientI
             <input id="rt-end" className="input" type="month" value={f.endMonth} onChange={(e) => set('endMonth', e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="rt-ws">Publer workspace ID</label>
-            <input id="rt-ws" className="input" autoComplete="off" spellCheck={false} value={f.publerWorkspaceId} onChange={(e) => set('publerWorkspaceId', e.target.value)} placeholder="Empty: no social posts" />
+            <label htmlFor="rt-ws">Publer workspace</label>
+            {workspaces.length > 0 ? (
+              <select id="rt-ws" className="input" value={f.publerWorkspaceId} onChange={(e) => set('publerWorkspaceId', e.target.value)}>
+                <option value="">None: no social posts</option>
+                {f.publerWorkspaceId && !workspaces.some((w) => w.id === f.publerWorkspaceId) && <option value={f.publerWorkspaceId}>{f.publerWorkspaceId} (not found in Publer)</option>}
+                {workspaces.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            ) : (
+              <input id="rt-ws" className="input" autoComplete="off" spellCheck={false} value={f.publerWorkspaceId} onChange={(e) => set('publerWorkspaceId', e.target.value)} placeholder="Empty: no social posts" />
+            )}
           </div>
         </div>
       </fieldset>
