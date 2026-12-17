@@ -82,21 +82,21 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
   const [broken, setBroken] = useState(false)
   const nets = [...new Map(p.networks.map((n) => [`${n.network}|${n.accountName ?? ''}`, n])).values()]
   return (
-    <button type="button" className={`rc-card rc-${p.state}`} onClick={onOpen} aria-label={`${p.state === 'published' ? 'Posted' : 'Scheduled'} ${fmtTime(p.at)}: ${p.text.slice(0, 60) || 'no caption'}. Open details`}>
-      <span className="rc-card-top">
+    <button type="button" className={`rc-pc rc-${p.state}`} onClick={onOpen} aria-label={`${p.state === 'published' ? 'Posted' : 'Scheduled'} ${fmtTime(p.at)}: ${p.text.slice(0, 60) || 'no caption'}. Open details`}>
+      <span className="rc-pc-top">
         <span className="rc-avatars" aria-hidden="true">
           {nets.map((n) => <span key={`${n.network}${n.accountName}`} className={`rc-avatar rc-net-${n.network}`} title={n.accountName}>{NET[n.network]?.short ?? '•'}</span>)}
         </span>
-        {nets.length === 1 && nets[0].accountName && <span className="rc-card-acct">{nets[0].accountName}</span>}
+        {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
-      <span className="rc-card-time"><ClockIcon /> {fmtTime(p.at)}</span>
+      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
       {c?.src && !broken && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="rc-strip" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
+        <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
       )}
-      {c && (broken || !c.src) && <span className={`rc-strip rc-strip-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
-      <span className="rc-card-text">{p.text.trim() || 'No caption'}</span>
-      <span className={`rc-card-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
+      {c && (broken || !c.src) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
+      <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
+      <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
   )
 }
