@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PersonalTodo } from '../types'
 import { InlineError, saveFailed } from './confirm'
@@ -170,20 +170,32 @@ function TaskDetail({ t, lists, today, readOnly, busy, late, onSave, onTick, onR
   const [listName, setListName] = useState(t.list ?? '')
   const [confirmDel, setConfirmDel] = useState(false)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { commit(); onClose() } }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
   const plus = (n: number) => dayKey(new Date(Date.parse(today + 'T12:00:00') + n * 86_400_000))
   const quick: [string, string][] = [['Today', today], ['Tomorrow', plus(1)], ['In 3 days', plus(3)], ['Next week', plus(7)], ['In 2 weeks', plus(14)]]
-  const dirty = text.trim() !== t.text || notes.trim() !== (t.notes ?? '') || listName.trim() !== (t.list ?? '')
+  // Saves on its own: when a field loses focus, when the panel closes, and when another task is opened.
+  const latest = useRef({ text, notes, listName, t, onSave, readOnly })
+  latest.current = { text, notes, listName, t, onSave, readOnly }
+  const commit = () => {
+    const c = latest.current
+    if (c.readOnly) return
+    const nt = c.text.trim(), nn = c.notes.trim(), nl = c.listName.trim()
+    if (!nt) { setText(c.t.text); return }
+    if (nt === c.t.text && nn === (c.t.notes ?? '') && nl === (c.t.list ?? '')) return
+    latest.current.t = { ...c.t, text: nt, notes: nn || undefined, list: nl || undefined }
+    void c.onSave({ text: nt, list: nl || undefined, notes: nn || undefined })
+  }
+  useEffect(() => () => commit(), []) // eslint-disable-line react-hooks/exhaustive-deps
   const lateBy = t.due && late ? Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000)) : 0
   const dis = readOnly || busy
   return (
     <section id="ptd-detail" className="p-card ptd-detail" aria-labelledby="h-ptd-detail">
       <div className="a-card-head">
         <h2 id="h-ptd-detail" className="a-h2">Task details</h2>
-        <button type="button" className="ptd-x" onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
+        <button type="button" className="ptd-x" onClick={() => { commit(); onClose() }} aria-label="Close" title="Close (Esc)">×</button>
       </div>
       <label className="ptd-done-toggle">
         <input type="checkbox" checked={Boolean(t.done)} disabled={dis} onChange={(e) => onTick(e.target.checked)} />
@@ -191,7 +203,7 @@ function TaskDetail({ t, lists, today, readOnly, busy, late, onSave, onTick, onR
       </label>
       <label className="ptd-field">
         <span className="ptd-label">Task</span>
-        <textarea className="input ptd-title-in" rows={2} value={text} maxLength={300} disabled={dis} onChange={(e) => setText(e.target.value)} />
+        <textarea className="input ptd-title-in" rows={2} value={text} maxLength={300} disabled={dis} onChange={(e) => setText(e.target.value)} onBlur={commit} />
       </label>
 
       <div className="ptd-field">
@@ -199,29 +211,29 @@ function TaskDetail({ t, lists, today, readOnly, busy, late, onSave, onTick, onR
         {late && <p className="ptd-late-note">{lateBy} {lateBy === 1 ? 'day' : 'days'} late. Pick a new deadline:</p>}
         <div className="ptd-quick">
           {quick.map(([l, d]) => (
-            <button key={l} type="button" className={`ptd-chipbtn${t.due === d ? ' is-on' : ''}`} disabled={dis} onClick={() => onSave({ text: t.text, due: d })}>{l}</button>
+            <button key={l} type="button" className={`ptd-chipbtn${t.due === d ? ' is-on' : ''}`} disabled={dis} onClick={() => onSave({ text: text.trim() || t.text, notes: notes.trim() || undefined, list: listName.trim() || undefined, due: d })}>{l}</button>
           ))}
         </div>
         <div className="ptd-date-row">
-          <input type="date" className="input" aria-label="Deadline" value={t.due ?? ''} disabled={dis} onChange={(e) => onSave({ text: t.text, due: e.target.value || undefined })} />
-          {t.due && <button type="button" className="linklike small" disabled={dis} onClick={() => onSave({ text: t.text, due: undefined })}>No date</button>}
+          <input type="date" className="input" aria-label="Deadline" value={t.due ?? ''} disabled={dis} onChange={(e) => onSave({ text: text.trim() || t.text, notes: notes.trim() || undefined, list: listName.trim() || undefined, due: e.target.value || undefined })} />
+          {t.due && <button type="button" className="linklike small" disabled={dis} onClick={() => onSave({ text: text.trim() || t.text, notes: notes.trim() || undefined, list: listName.trim() || undefined, due: undefined })}>No date</button>}
         </div>
       </div>
 
       <label className="ptd-field">
         <span className="ptd-label">List</span>
-        <input className="input" list="ptd-lists-detail" value={listName} maxLength={60} disabled={dis} onChange={(e) => setListName(e.target.value)} placeholder="No list" />
+        <input className="input" list="ptd-lists-detail" value={listName} maxLength={60} disabled={dis} onChange={(e) => setListName(e.target.value)} onBlur={commit} placeholder="No list" />
         <datalist id="ptd-lists-detail">{lists.map((l) => <option key={l} value={l} />)}</datalist>
       </label>
 
       <label className="ptd-field">
         <span className="ptd-label">Notes</span>
-        <textarea className="input" rows={5} value={notes} maxLength={4000} disabled={dis} onChange={(e) => setNotes(e.target.value)} placeholder="Details, links, who to call…" />
+        <textarea className="input" rows={5} value={notes} maxLength={4000} disabled={dis} onChange={(e) => setNotes(e.target.value)} onBlur={commit} placeholder="Details, links, who to call…" />
       </label>
 
       {!readOnly && (
         <div className="ptd-detail-actions">
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !dirty || !text.trim()} onClick={() => onSave({ text: text.trim(), list: listName.trim() || undefined, notes: notes.trim() || undefined })}>Save</button>
+          <span className="small muted">{busy ? 'Saving…' : 'Changes save on their own'}</span>
           {confirmDel ? (
             <span className="ptd-del-confirm">Delete this task? <button type="button" className="linklike small mx-bad" onClick={onRemove}>Yes, delete</button> <button type="button" className="linklike small" onClick={() => setConfirmDel(false)}>Keep</button></span>
           ) : (
