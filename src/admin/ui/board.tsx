@@ -1,5 +1,6 @@
 'use client'
 
+import { Signal } from './signal'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -126,7 +127,9 @@ export function Board({ columns, cards, stages, empty, archive, leads: allLeads,
     const col = box?.querySelector<HTMLElement>(`[data-stage="${first}"]`)
     if (!box || !col) return
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    box.scrollTo({ left: col.offsetLeft, behavior: calm ? 'auto' : 'smooth' })
+    // offsetLeft is measured from the nearest positioned parent (each group is one), so measure against the scroller.
+    const left = col.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft
+    box.scrollTo({ left: Math.max(0, left - 2), behavior: calm ? 'auto' : 'smooth' })
   }
 
   function open(c: BoardCard) {
@@ -193,9 +196,9 @@ export function Board({ columns, cards, stages, empty, archive, leads: allLeads,
                             <span className="bd-lead-want">{c.type ?? c.title}</span>
                             {(c.amount || c.budget) && <span className="bd-amount">{c.amount ? <><span className="sr-only">Quote </span>{money(c.amount)}</> : <><span className="sr-only">Budget </span>{c.budget}</>}</span>}
                             {c.spoke && (
-                              <span className={`bd-spoke${c.spoke.waiting ? ' is-waiting' : ''}`} title={c.spoke.why}>
-                                {c.spoke.waiting && <span className="bd-spoke-dot" aria-hidden="true">●</span>}
-                                {c.spoke.text}
+                              <span className={`bd-spoke${c.spoke.waiting ? ' is-waiting' : ''}`} title={`${c.spoke.text}. ${c.spoke.why}`}>
+                                <Signal days={c.spoke.days} label="Last spoke" />
+                                {c.spoke.waiting && <span className="bd-spoke-turn">Your turn</span>}
                                 {c.spoke.waiting && <span className="sr-only">. Waiting on you: {c.spoke.why}</span>}
                               </span>
                             )}

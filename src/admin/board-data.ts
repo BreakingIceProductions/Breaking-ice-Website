@@ -37,7 +37,7 @@ export type BoardCard = {
   /** Leads board only: the person who got in touch. */
   person?: string
   /** Leads board only: when you last spoke, and whether it's your turn (they wrote last, or a follow-up is due). */
-  spoke?: { text: string; waiting: boolean; why: string }
+  spoke?: { text: string; waiting: boolean; why: string; /** Days since the last contact; null when nothing is on record. */ days: number | null }
 }
 
 /** A stage's checklist: the same steps the stage sets up as tasks, ticked off here. */
@@ -198,9 +198,9 @@ export function lastSpoke(p: OfficeProject, mail?: LastMail): NonNullable<BoardC
   if (!last) {
     const cameIn = p.office.lead?.cameIn ?? [...(p.office.stageHistory ?? [])].map((h) => h.at).sort()[0] ?? p.office.stageChangedAt
     const days = p.office.lead?.cameIn ? daysBetween(p.office.lead.cameIn, today()) : daysSince(cameIn)
-    if (p.pipelineStage === 'lead') return { text: days == null ? 'No reply yet' : `Came in ${ago(days)}, no reply yet`, waiting: true, why: 'They got in touch and haven’t had a reply on record' }
+    if (p.pipelineStage === 'lead') return { text: days == null ? 'No reply yet' : `Came in ${ago(days)}, no reply yet`, waiting: true, why: 'They got in touch and haven’t had a reply on record', days: null }
     const due = (daysSince(p.office.stageChangedAt) ?? 0) >= limit
-    return { text: 'No contact logged', waiting: due, why: due ? 'Follow-up due: nothing on record for a while' : 'No calls or emails on record yet' }
+    return { text: 'No contact logged', waiting: due, why: due ? 'Follow-up due: nothing on record for a while' : 'No calls or emails on record yet', days: null }
   }
   const days = daysSince(last.at) ?? 0
   const due = days >= limit
@@ -208,6 +208,7 @@ export function lastSpoke(p: OfficeProject, mail?: LastMail): NonNullable<BoardC
     text: `Last spoke ${ago(days)}`,
     waiting: last.inbound || due,
     why: last.inbound ? 'They wrote last: it’s your turn' : due ? 'Follow-up due' : 'You were last in touch',
+    days,
   }
 }
 

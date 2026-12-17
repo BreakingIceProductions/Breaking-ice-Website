@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Signal } from '@/admin/ui/signal'
 import '../../../../css/admin-pages.css'
 import '../../../../css/admin-simple-a.css'
 import '../../../../css/admin-simple-b.css'
@@ -160,7 +161,7 @@ export default async function LeadPage({ params, searchParams }: Props) {
           <span className="sc-chips">
             <DaysChip days={moved} />
             <span className="sa-chip sc-icon-chip" title={lastContactText}>
-              <span aria-hidden="true">{lastContact ? '✆' : '○'}</span>
+              <Signal days={lastContact ? Math.max(0, Math.floor((Date.now() - Date.parse(lastContact.at)) / 86_400_000)) : null} showText={false} />
               <span className="sr-only">Last contact: </span>
               {lastContact ? day(ymd(new Date(lastContact.at))) : 'No contact logged'}
             </span>

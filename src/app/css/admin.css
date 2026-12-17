@@ -1379,3 +1379,8 @@ a:has(> .a-link-pending.on) { cursor: progress; }
 .a-kpi.is-bad { border-color: var(--a-bad); }
 .a-kpi.is-bad .a-kpi-num { color: var(--a-bad); }
 .a-kpi.is-good .a-kpi-num { color: var(--a-good); }
+
+/* Last-contact signal meter (src/admin/ui/signal.tsx) */
+.admin .sig { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; color: var(--a-muted); }
+.admin .sig svg { flex: none; display: block; }
+.admin .sig-text { font-size: var(--a-fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sig-c); }

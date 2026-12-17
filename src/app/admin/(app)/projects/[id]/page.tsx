@@ -1,4 +1,5 @@
 import { requireAdmin } from '@/admin/auth'
+import { Signal } from '@/admin/ui/signal'
 import { Breadcrumb } from '@/admin/ui/breadcrumb'
 import Link from 'next/link'
 import { PendingLink } from '@/admin/ui/pending-link'
@@ -283,7 +284,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
             <p className="small m0 pj-sub-head">
               <strong>{p.quoteAmount ? cad(p.quoteAmount) : 'No value yet'}</strong>
               <span className="muted"> · {p.projectType === 'retainer' ? 'Retainer' : 'One-off'}{typeName ? ` · ${typeName}` : ''}</span>
-              {lastContact && <span className="muted"> · Last contact {fmtDate(lastContact.at)}: {lastContact.text.slice(0, 80)}</span>}
+              <span className="muted"> · </span><span title={lastContact ? `Last contact ${fmtDate(lastContact.at)}: ${lastContact.text.slice(0, 120)}` : 'No contact logged'}><Signal days={lastContact ? Math.max(0, Math.floor((Date.now() - Date.parse(lastContact.at)) / 86_400_000)) : null} /></span>
             </p>
           </div>
           <div className="btn-row">
@@ -664,7 +665,7 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
               {box('Started', p.startDate ? fmtDate(p.startDate) : <span className="muted">No start date</span>)}
               {box(`In ${stage}`, inStage == null ? 'Not recorded' : `${inStage} day${inStage === 1 ? '' : 's'}`)}
               {box('Region', REGIONS.find((r) => r.value === p.region)?.title ?? 'Not set')}
-              {box('Last contact', lastContact ? `${day(lastContact.at)}` : 'None logged')}
+              {box('Last contact', <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Signal days={lastContact ? Math.max(0, Math.floor((Date.now() - Date.parse(lastContact.at)) / 86_400_000)) : null} showText={false} />{lastContact ? day(lastContact.at) : 'None logged'}</span>)}
             </dl>
             <div className="ov-paid">
               <span className="small">Paid</span>
