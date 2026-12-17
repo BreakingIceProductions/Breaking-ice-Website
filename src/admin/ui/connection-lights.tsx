@@ -33,18 +33,27 @@ export async function ConnectionLights() {
     { name: 'TickTick', ...signed(tt, ticktickReady()) },
   ]
   const bad = lights.filter((l) => l.tone === 'warn').length
+  const on = lights.filter((l) => l.tone === 'on').length
+  // One fixed-height row in both the open sidebar and the icon rail, so nothing below it moves when the rail
+  // peeks open. The names and states show in a card above it on hover or focus.
   return (
-    <Link href="/admin/settings" className="a-conns" aria-label={`Connections: ${bad ? `${bad} need${bad === 1 ? 's' : ''} you` : 'all working'}. Open Settings`}>
-      <span className="a-conns-head"><span className="a-nav-text">Connections</span>{bad > 0 && <span className="a-conns-bad a-nav-text">{bad} need you</span>}</span>
-      <ul>
-        {lights.map((l) => (
-          <li key={l.name} title={`${l.name}: ${l.note}`}>
-            <span className={`a-conn-dot is-${l.tone}`} aria-hidden="true" />
-            <span className="a-nav-text">{l.name}</span>
-            <span className="a-nav-text a-conn-note">{l.note}</span>
-          </li>
-        ))}
-      </ul>
+    <Link href="/admin/settings" className="a-conns" aria-label={`Connections: ${on} of ${lights.length} working${bad ? `, ${bad} need${bad === 1 ? 's' : ''} you` : ''}. Open Settings`}>
+      <span className="a-conns-row" aria-hidden="true">
+        <span className="a-conns-dots">{lights.map((l) => <span key={l.name} className={`a-conn-dot is-${l.tone}`} />)}</span>
+        <span className={`a-nav-text a-conns-sum${bad ? ' is-bad' : ''}`}>{bad ? `${bad} need you` : `${on} of ${lights.length} on`}</span>
+      </span>
+      <span className="a-conns-pop" role="presentation">
+        <span className="a-conns-head">Connections</span>
+        <ul>
+          {lights.map((l) => (
+            <li key={l.name}>
+              <span className={`a-conn-dot is-${l.tone}`} aria-hidden="true" />
+              <span>{l.name}</span>
+              <span className="a-conn-note">{l.note}</span>
+            </li>
+          ))}
+        </ul>
+      </span>
     </Link>
   )
 }
