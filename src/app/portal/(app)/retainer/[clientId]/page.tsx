@@ -5,7 +5,8 @@ import { portalImage } from '@/portal/data'
 import { accentVars } from '@/portal/retainer-accent'
 import { resolveBrand } from '@/portal/retainer-brand'
 import { brandFontClass } from '@/portal/retainer-fonts'
-import { Analytics, FileRows, ItemList, MonthSwitcher, PieceList, Progress, Schedule } from '@/portal/retainer-ui'
+import { Analytics, FileRows, ItemList, MonthSwitcher, Progress, dayKey } from '@/portal/retainer-ui'
+import { ContentCalendar, UpcomingStrip } from '@/portal/retainer-calendar'
 import type { DriveFile } from '@/portal/types'
 import {
   buildMonthView,
@@ -114,7 +115,7 @@ export default async function RetainerPage({ params, searchParams }: Props) {
             {pieces.length > 0 && (
               <div className="stack" style={{ gap: 'var(--space-3)' }}>
                 <h3 className="rt-sub">Social posts</h3>
-                <PieceList pieces={pieces} />
+                <ContentCalendar month={month} pieces={pieces} todayKey={dayKey(new Date().toISOString())} />
               </div>
             )}
           </div>
@@ -153,7 +154,7 @@ export default async function RetainerPage({ params, searchParams }: Props) {
           <h2 id="rt-sched-h" className="p-label">Posting schedule</h2>
         </div>
         {upcoming.pieces.length ? (
-          <Schedule pieces={upcoming.pieces} />
+          <UpcomingStrip pieces={upcoming.pieces} />
         ) : (
           <p className="muted" style={{ margin: 0 }}>No posts are scheduled in the next few weeks yet.</p>
         )}

@@ -1,5 +1,5 @@
 import 'server-only'
-import type { Network, PostMetrics, PublerPiece } from './types'
+import type { Network, PieceMedia, PostMetrics, PublerPiece } from './types'
 
 /**
  * Publer, read-only. Each retainer client has its own Publer workspace; one API key (PUBLER_API_KEY,
@@ -32,7 +32,10 @@ type RawPost = {
   post_link?: string
   has_media?: boolean
   network?: string
+  media?: RawMedia[]
+  link?: { image_url?: string; images?: string[] }
 }
+type RawMedia = { id?: string; type?: string; path?: string; url?: string; thumbnail?: string; thumbnails?: { real?: string; small?: string }[] | string[]; default_thumbnail?: number }
 type RawAccount = { id: string | number; provider?: string; name?: string; type?: string }
 type RawInsight = {
   id?: number
@@ -173,8 +176,29 @@ export function groupPieces(flat: Flat[]): PublerPiece[] {
       postType: items[0].post.type,
       networks: items.map((i) => ({ network: i.network, accountName: i.accountName, link: i.post.post_link || undefined, postId: String(i.post.id) })),
       ...(metrics ? { metrics } : {}),
+      media: items.map((i) => mediaOf(i.post)).find((m) => m.length) ?? [],
     }
   })
+}
+
+const httpsUrl = (u?: string) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : undefined)
+
+/** Publer's media (or a link preview image) as calendar thumbnails. Only https urls are kept. */
+export function mediaOf(post: RawPost): PieceMedia[] {
+  const out: PieceMedia[] = []
+  for (const m of post.media ?? []) {
+    const url = httpsUrl(m.path) ?? httpsUrl(m.url)
+    if (!url) continue
+    const video = (m.type ?? '').toLowerCase().includes('video') || /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url)
+    const t0 = Array.isArray(m.thumbnails) ? m.thumbnails[m.default_thumbnail ?? 0] ?? m.thumbnails[0] : undefined
+    const thumb = httpsUrl(m.thumbnail) ?? httpsUrl(typeof t0 === 'string' ? t0 : (t0?.real ?? t0?.small))
+    out.push({ kind: video ? 'video' : 'image', url, ...(thumb ? { thumb } : {}) })
+  }
+  if (!out.length) {
+    const img = httpsUrl(post.link?.image_url) ?? httpsUrl(post.link?.images?.[0])
+    if (img) out.push({ kind: 'image', url: img })
+  }
+  return out.slice(0, 10)
 }
 
 /* ── Calls ───────────────────────────────────────────────────────────── */
@@ -220,6 +244,30 @@ export async function publerPieces(workspaceId: string | undefined, from: string
       }),
       accountsOf(ws).catch(() => new Map<string, RawAccount>()),
     ])
+    // The list leaves media out: read each post that has some (cached a day; media rarely changes).
+    // One post per group is enough, so skip posts whose text+hour twin already has media.
+    const need = posts.filter((p) => (p.has_media || p.type === 'photo' || p.type === 'video' || p.type === 'reel' || p.type === 'carousel') && !(p.media?.length) && toState(p.state))
+    const seen = new Set<string>()
+    const pick = need.filter((p) => {
+      const k = `${normText(p.text).toLowerCase()}|${(p.scheduled_at ?? '').slice(0, 13)}`
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    }).slice(0, 40)
+    const details = await Promise.all(pick.map((p) => get<RawPost>(`posts/${encodeURIComponent(String(p.id))}`, ws, 86400).catch(() => null)))
+    const mediaById = new Map(pick.map((p, i) => [String(p.id), details[i]] as const))
+    const mediaByKey = new Map<string, RawPost>()
+    for (const p of pick) {
+      const d = mediaById.get(String(p.id))
+      if (d) mediaByKey.set(`${normText(p.text).toLowerCase()}|${(p.scheduled_at ?? '').slice(0, 13)}`, d)
+    }
+    for (const p of posts) {
+      if (p.media?.length) continue
+      const d = mediaById.get(String(p.id)) ?? mediaByKey.get(`${normText(p.text).toLowerCase()}|${(p.scheduled_at ?? '').slice(0, 13)}`)
+      if (d?.media?.length) p.media = d.media
+      if (d?.link && !p.link) p.link = d.link
+    }
+
     const flat: Flat[] = []
     for (const post of posts) {
       const state = toState(post.state)

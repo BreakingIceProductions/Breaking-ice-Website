@@ -129,7 +129,12 @@ export type PublerPiece = {
   networks: { network: Network; accountName?: string; link?: string; postId: string }[]
   /** Summed across the grouped posts, published only. */
   metrics?: PostMetrics
+  /** Images and videos on the post, from Publer, for the calendar thumbnails. May be empty. */
+  media?: PieceMedia[]
 }
+
+/** One image or video on a post. `thumb` is a still for videos when Publer gives one. */
+export type PieceMedia = { kind: 'image' | 'video'; url: string; thumb?: string }
 
 /** What the retainer portal page for one month needs. Built on the server. */
 export type RetainerMonthView = {
