@@ -118,7 +118,7 @@ export type CallRecap = { _key: string; title: string; date: string; body: strin
 export type RightsItem = { _key: string; item: string; kind: 'music' | 'stock' | 'talent' | 'location' | 'other'; where?: string; expires?: string; link?: string; note?: string; at: string }
 
 /** A to-do on the To-do page's Personal list: never shown to a client. */
-export type PersonalTodo = Todo & { due?: string; list?: string; /** Where it came from, when it was copied in (like TickTick). */ source?: string; sourceId?: string }
+export type PersonalTodo = Todo & { due?: string; list?: string; notes?: string; /** Where it came from, when it was copied in (like TickTick). */ source?: string; sourceId?: string }
 
 
 export type LeadDetails = {

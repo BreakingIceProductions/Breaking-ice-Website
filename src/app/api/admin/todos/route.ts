@@ -28,10 +28,19 @@ export async function POST(req: Request) {
       if (!text) return json({ ok: false, error: 'empty' }, 400)
       list.push({ _key: randomBytes(6).toString('hex'), text, at, ...(personal && due ? { due } : {}), ...(personal && listName ? { list: listName } : {}) })
       break
-    case 'edit':
+    case 'edit': {
       if (!text) return json({ ok: false, error: 'empty' }, 400)
-      list = list.map((t) => (t._key === key ? { ...t, text, ...(personal && 'due' in body ? { due } : {}) } : t)).map((t) => (t.due === undefined && 'due' in t ? (({ due: _d, ...rest }) => rest)(t) : t))
+      const notes = String(body.notes ?? '').trim().slice(0, 4000) || undefined
+      const drop = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
+      list = list.map((t) => (t._key === key ? drop({
+        ...t,
+        text,
+        ...(personal && 'due' in body ? { due } : {}),
+        ...(personal && 'list' in body ? { list: listName } : {}),
+        ...(personal && 'notes' in body ? { notes } : {}),
+      }) : t))
       break
+    }
     case 'tick':
       list = list.map((t) => (t._key === key ? (body.done ? { ...t, done: true, doneAt: at, doneBy: 'Breaking Ice' } : (({ done: _d, doneAt: _a, doneBy: _b, ...rest }) => rest)(t)) : t))
       break

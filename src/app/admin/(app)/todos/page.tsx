@@ -30,7 +30,7 @@ export default async function TodoPage() {
       </header>
       <div className="td-page">
         <PersonalBoard initial={personal} readOnly={Boolean(admin.viewOnly)} />
-        <div className="stack ap-gap-4">
+        <div className="stack ap-gap-4 tdp-side">
           {withTodos.length ? withTodos.map((p) => {
             const list = p.office.todos ?? []
             const done = list.filter((t) => t.done).length
@@ -49,6 +49,7 @@ export default async function TodoPage() {
           }) : (
             <section className="p-card"><h2 className="a-h2">Client to-dos</h2><p className="small muted m0">No project has to-dos yet. Add them on a project&rsquo;s To-do tab.</p></section>
           )}
+          <div id="td-detail-slot" className="td-detail-slot" />
         </div>
       </div>
     </div>

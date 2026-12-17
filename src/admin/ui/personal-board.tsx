@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { PersonalTodo } from '../types'
 import { InlineError, saveFailed } from './confirm'
 
@@ -32,6 +33,9 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
   const [listName, setListName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [selKey, setSelKey] = useState<string | null>(null)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(document.getElementById('td-detail-slot')) }, [])
 
   const now = new Date()
   const today = dayKey(now)
@@ -54,30 +58,25 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
     return true
   }
   const tick = (t: PersonalTodo, v: boolean) => send({ op: 'tick', key: t._key, done: v }, list.map((x) => (x._key === t._key ? { ...x, done: v, doneAt: new Date().toISOString() } : x)))
-  const redate = (t: PersonalTodo, d: string) => {
-    if ((t.due ?? '') === d) return
-    send({ op: 'edit', key: t._key, text: t.text, due: d || null }, list.map((x) => (x._key === t._key ? (d ? { ...x, due: d } : (({ due: _d, ...rest }) => rest)(x)) : x)))
+  const save = (t: PersonalTodo, patch: Partial<Pick<PersonalTodo, 'text' | 'due' | 'list' | 'notes'>>) => {
+    const next = { ...t, ...patch }
+    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined && v !== '')) as PersonalTodo
+    return send({ op: 'edit', key: t._key, text: next.text, due: next.due ?? null, list: next.list ?? '', notes: next.notes ?? '' }, list.map((x) => (x._key === t._key ? clean : x)))
   }
-  const remove = (t: PersonalTodo) => send({ op: 'remove', key: t._key }, list.filter((x) => x._key !== t._key))
+  const remove = (t: PersonalTodo) => { if (selKey === t._key) setSelKey(null); return send({ op: 'remove', key: t._key }, list.filter((x) => x._key !== t._key)) }
+  const sel = list.find((t) => t._key === selKey) ?? null
 
   const row = (t: PersonalTodo) => {
     const b = bucketOf(t)
+    const label = !t.due ? '' : b === 'late' ? `${Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000))}d late` : t.due === today ? 'Today' : when(t.due)
     return (
-      <li key={t._key} className={`ptd-row is-${t.done ? 'done' : b}`}>
+      <li key={t._key} className={`ptd-row is-${t.done ? 'done' : b}${selKey === t._key ? ' is-sel' : ''}`}>
         <input type="checkbox" className="ptd-check" aria-label={`${t.done ? 'Not done' : 'Done'}: ${t.text}`} checked={Boolean(t.done)} disabled={readOnly || busy} onChange={(e) => tick(t, e.target.checked)} />
-        <span className="ptd-text">{t.text}</span>
-        {t.list && view === 'date' && <span className="ptd-list" style={{ ['--ptd-c' as string]: colorFor(t.list, lists) }}>{t.list}</span>}
-        {!t.done && (
-          <DueChip
-            due={t.due}
-            label={!t.due ? '' : b === 'late' ? `${Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000))}d late` : t.due === today ? 'Today' : when(t.due)}
-            late={b === 'late'}
-            today={today}
-            disabled={readOnly || busy}
-            onPick={(d) => redate(t, d)}
-          />
-        )}
-        {!readOnly && <button type="button" className="ptd-del" disabled={busy} onClick={() => remove(t)} aria-label={`Delete ${t.text}`} title="Delete">×</button>}
+        <button type="button" className="ptd-open" onClick={() => setSelKey(selKey === t._key ? null : t._key)} aria-expanded={selKey === t._key} aria-controls="ptd-detail">
+          <span className="ptd-text">{t.text}{t.notes && <span className="ptd-has-notes" title="Has notes" aria-label="has notes"> ¶</span>}</span>
+          {t.list && view === 'date' && <span className="ptd-list" style={{ ['--ptd-c' as string]: colorFor(t.list, lists) }}>{t.list}</span>}
+          {t.due && !t.done && <span className="ptd-due">{label}</span>}
+        </button>
       </li>
     )
   }
@@ -139,38 +138,98 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
           <ul className="ptd-rows">{done.slice(0, 30).map(row)}</ul>
         </details>
       )}
+      {sel && slot && createPortal(
+        <TaskDetail
+          key={sel._key}
+          t={sel}
+          lists={lists}
+          today={today}
+          readOnly={readOnly}
+          busy={busy}
+          late={bucketOf(sel) === 'late' && !sel.done}
+          onSave={(patch) => save(sel, patch)}
+          onTick={(v) => tick(sel, v)}
+          onRemove={() => remove(sel)}
+          onClose={() => setSelKey(null)}
+        />,
+        slot,
+      )}
     </section>
   )
 }
 
 /** The date on a row is a button: press it to pick a new date (or clear it in the picker). Undated rows show "+ Date" on hover. */
-function DueChip({ due, label, late, today, disabled, onPick }: { due?: string; label: string; late?: boolean; today: string; disabled?: boolean; onPick: (d: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null)
-  const [menu, setMenu] = useState(false)
-  const open = () => {
-    const el = ref.current
-    if (!el) return
-    try { el.showPicker() } catch { el.focus(); el.click() }
-  }
+/** The side panel for one task: every field in one place, so the rows stay clean. */
+function TaskDetail({ t, lists, today, readOnly, busy, late, onSave, onTick, onRemove, onClose }: {
+  t: PersonalTodo; lists: string[]; today: string; readOnly?: boolean; busy: boolean; late: boolean
+  onSave: (patch: Partial<Pick<PersonalTodo, 'text' | 'due' | 'list' | 'notes'>>) => Promise<boolean>
+  onTick: (v: boolean) => void; onRemove: () => void; onClose: () => void
+}) {
+  const [text, setText] = useState(t.text)
+  const [notes, setNotes] = useState(t.notes ?? '')
+  const [listName, setListName] = useState(t.list ?? '')
+  const [confirmDel, setConfirmDel] = useState(false)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
   const plus = (n: number) => dayKey(new Date(Date.parse(today + 'T12:00:00') + n * 86_400_000))
-  const quick: [string, string][] = [['Today', today], ['Tomorrow', plus(1)], ['In 3 days', plus(3)], ['Next week', plus(7)]]
+  const quick: [string, string][] = [['Today', today], ['Tomorrow', plus(1)], ['In 3 days', plus(3)], ['Next week', plus(7)], ['In 2 weeks', plus(14)]]
+  const dirty = text.trim() !== t.text || notes.trim() !== (t.notes ?? '') || listName.trim() !== (t.list ?? '')
+  const lateBy = t.due && late ? Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000)) : 0
+  const dis = readOnly || busy
   return (
-    <span className={`ptd-due-wrap${due ? '' : ' is-empty'}`}>
-      <button type="button" className="ptd-due" disabled={disabled} onClick={open} title={due ? 'Change the date' : 'Add a date'} aria-label={due ? `Date ${label}. Change it` : 'Add a date'}>
-        {due ? label : '+ Date'}
-      </button>
-      {late && (
-        <button type="button" className="ptd-renew" disabled={disabled} onClick={() => setMenu((m) => !m)} aria-expanded={menu} title="Set a new deadline" aria-label="Set a new deadline">↻</button>
-      )}
-      {menu && (
-        <span className="ptd-renew-menu" role="menu" onMouseLeave={() => setMenu(false)}>
+    <section id="ptd-detail" className="p-card ptd-detail" aria-labelledby="h-ptd-detail">
+      <div className="a-card-head">
+        <h2 id="h-ptd-detail" className="a-h2">Task details</h2>
+        <button type="button" className="ptd-x" onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
+      </div>
+      <label className="ptd-done-toggle">
+        <input type="checkbox" checked={Boolean(t.done)} disabled={dis} onChange={(e) => onTick(e.target.checked)} />
+        <span>{t.done ? 'Done' : 'Mark done'}</span>
+      </label>
+      <label className="ptd-field">
+        <span className="ptd-label">Task</span>
+        <textarea className="input ptd-title-in" rows={2} value={text} maxLength={300} disabled={dis} onChange={(e) => setText(e.target.value)} />
+      </label>
+
+      <div className="ptd-field">
+        <span className="ptd-label">Deadline</span>
+        {late && <p className="ptd-late-note">{lateBy} {lateBy === 1 ? 'day' : 'days'} late. Pick a new deadline:</p>}
+        <div className="ptd-quick">
           {quick.map(([l, d]) => (
-            <button key={l} type="button" role="menuitem" onClick={() => { setMenu(false); onPick(d) }}>{l}</button>
+            <button key={l} type="button" className={`ptd-chipbtn${t.due === d ? ' is-on' : ''}`} disabled={dis} onClick={() => onSave({ text: t.text, due: d })}>{l}</button>
           ))}
-          <button type="button" role="menuitem" onClick={() => { setMenu(false); open() }}>Pick a date…</button>
-        </span>
+        </div>
+        <div className="ptd-date-row">
+          <input type="date" className="input" aria-label="Deadline" value={t.due ?? ''} disabled={dis} onChange={(e) => onSave({ text: t.text, due: e.target.value || undefined })} />
+          {t.due && <button type="button" className="linklike small" disabled={dis} onClick={() => onSave({ text: t.text, due: undefined })}>No date</button>}
+        </div>
+      </div>
+
+      <label className="ptd-field">
+        <span className="ptd-label">List</span>
+        <input className="input" list="ptd-lists-detail" value={listName} maxLength={60} disabled={dis} onChange={(e) => setListName(e.target.value)} placeholder="No list" />
+        <datalist id="ptd-lists-detail">{lists.map((l) => <option key={l} value={l} />)}</datalist>
+      </label>
+
+      <label className="ptd-field">
+        <span className="ptd-label">Notes</span>
+        <textarea className="input" rows={5} value={notes} maxLength={4000} disabled={dis} onChange={(e) => setNotes(e.target.value)} placeholder="Details, links, who to call…" />
+      </label>
+
+      {!readOnly && (
+        <div className="ptd-detail-actions">
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !dirty || !text.trim()} onClick={() => onSave({ text: text.trim(), list: listName.trim() || undefined, notes: notes.trim() || undefined })}>Save</button>
+          {confirmDel ? (
+            <span className="ptd-del-confirm">Delete this task? <button type="button" className="linklike small mx-bad" onClick={onRemove}>Yes, delete</button> <button type="button" className="linklike small" onClick={() => setConfirmDel(false)}>Keep</button></span>
+          ) : (
+            <button type="button" className="linklike small mx-bad" onClick={() => setConfirmDel(true)}>Delete</button>
+          )}
+        </div>
       )}
-      <input ref={ref} type="date" tabIndex={-1} aria-hidden="true" className="ptd-due-input" value={due ?? ''} onChange={(e) => onPick(e.target.value)} />
-    </span>
+      {t.source && <p className="small muted m0">Copied in from {t.source === 'ticktick' ? 'TickTick' : t.source}.</p>}
+    </section>
   )
 }

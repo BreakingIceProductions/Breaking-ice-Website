@@ -424,7 +424,7 @@
 .admin .ptd-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--a-tint); font-size: var(--a-fs-xs); letter-spacing: 0; text-align: center; color: var(--a-strong); }
 .admin .ptd-swatch { width: 10px; height: 10px; border-radius: 3px; }
 .admin .ptd-rows { list-style: none; margin: 0; padding: 0; }
-.admin .ptd-row { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 10px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; }
+.admin .ptd-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; }
 .admin .ptd-row:hover { background: var(--a-tint); }
 .admin .ptd-check { width: 18px; height: 18px; accent-color: var(--a-good); }
 .admin .ptd-text { min-width: 0; line-height: 1.35; }
@@ -432,7 +432,7 @@
 .admin .ptd-list::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ptd-c); }
 .admin .ptd-due-wrap { position: relative; display: inline-flex; }
 .admin .ptd-due { font: inherit; font-size: var(--a-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--a-muted); white-space: nowrap; background: none; border: 1px solid transparent; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
-.admin .ptd-due:hover:not(:disabled), .admin .ptd-due:focus-visible { border-color: var(--a-line); background: var(--a-tint, rgb(0 0 0 / .04)); }
+.admin .ptd-due:hover:not(:disabled), .admin .ptd-due:focus-visible { border-color: var(--a-hairline-strong); background: rgb(var(--a-text-rgb, 24 32 47) / .05); }
 .admin .ptd-due-input { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .admin .ptd-due-wrap.is-empty .ptd-due { opacity: 0; }
 .admin .ptd-row:hover .ptd-due-wrap.is-empty .ptd-due, .admin .ptd-due-wrap.is-empty .ptd-due:focus-visible { opacity: 1; }
@@ -461,6 +461,35 @@
 
 .admin .ptd-renew { font: inherit; font-size: 14px; line-height: 1; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--a-bad); background: var(--a-bad-tint); color: var(--a-bad); cursor: pointer; margin-left: 4px; }
 .admin .ptd-renew:hover:not(:disabled) { background: var(--a-bad); color: #fff; }
-.admin .ptd-renew-menu { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); display: grid; min-width: 140px; padding: 4px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-card); box-shadow: 0 10px 24px rgb(0 0 0 / .14); }
+.admin .ptd-renew-menu { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); display: grid; min-width: 140px; padding: 4px; border: 1px solid var(--a-hairline-strong); border-radius: 12px; background: var(--a-card); box-shadow: 0 10px 24px rgb(0 0 0 / .14); }
 .admin .ptd-renew-menu button { font: inherit; font-size: var(--a-fs-sm, 14px); text-align: left; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 .admin .ptd-renew-menu button:hover { background: var(--a-good-tint); }
+
+/* To-do rows open the task panel (Josh, Dec 17): the row is a button, the controls live in the panel. */
+.admin .ptd-open { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.admin .ptd-row { cursor: pointer; }
+.admin .ptd-row.is-sel { background: var(--a-accent-tint, rgb(201 119 63 / .14)); box-shadow: inset 3px 0 0 var(--a-accent); }
+.admin .ptd-has-notes { color: var(--a-faint); font-weight: 700; }
+.admin .td-detail-slot:empty { display: none; }
+.admin .td-detail-slot { position: sticky; top: var(--space-4, 16px); }
+.admin .ptd-detail { display: grid; gap: var(--space-3, 12px); }
+.admin .ptd-x { width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--a-muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.admin .ptd-x:hover { background: var(--a-tint); color: var(--a-text, inherit); }
+.admin .ptd-field { display: grid; gap: 6px; }
+.admin .ptd-label { font-size: var(--a-fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--a-muted); }
+.admin .ptd-title-in { font-size: 1.05rem; font-weight: 600; resize: vertical; }
+.admin .ptd-done-toggle { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.admin .ptd-late-note { margin: 0; font-size: var(--a-fs-sm, 14px); font-weight: 600; color: var(--a-bad); }
+.admin .ptd-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin .ptd-chipbtn { font: inherit; font-size: var(--a-fs-sm, 14px); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--a-hairline-strong); background: none; color: inherit; cursor: pointer; }
+.admin .ptd-chipbtn:hover:not(:disabled) { border-color: var(--a-good); background: var(--a-good-tint); }
+.admin .ptd-chipbtn.is-on { border-color: var(--a-good); background: var(--a-good-tint); color: var(--a-good); font-weight: 700; }
+.admin .ptd-date-row { display: flex; align-items: center; gap: 10px; }
+.admin .ptd-date-row .input { max-width: 200px; }
+.admin .ptd-detail-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; border-top: 1px solid var(--a-hairline-strong); padding-top: 12px; }
+@media (max-width: 1000px) { .admin .td-detail-slot { position: fixed; inset: auto 12px 12px 12px; top: auto; z-index: 50; max-height: 80vh; overflow: auto; } }
+.admin .ptd-detail textarea.ptd-title-in { min-height: 0; height: auto; }
+.admin .ptd-detail textarea.input:not(.ptd-title-in) { min-height: 110px; }
+.admin .ptd-detail .ptd-quick button.ptd-chipbtn { border: 1px solid var(--a-hairline-strong); background: var(--a-card); }
+.admin .ptd-detail .ptd-quick button.ptd-chipbtn:hover:not(:disabled) { border-color: var(--a-good); background: var(--a-good-tint); }
+.admin .ptd-detail .ptd-quick button.ptd-chipbtn.is-on { border-color: var(--a-good); background: var(--a-good-tint); color: var(--a-good); }
