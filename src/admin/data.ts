@@ -608,7 +608,8 @@ const PERSONAL_ID = 'bo-personal'
 
 export async function getPersonalTodos(): Promise<PersonalTodo[]> {
   if (sample()) return SAMPLE_PERSONAL
-  const row = await q<{ todos?: PersonalTodo[] } | null>(`*[_id == $id][0]{todos}`, { id: PERSONAL_ID })
+  // A draft (written from the content editor or a one-off import) counts until the back office saves the list itself.
+  const row = await q<{ todos?: PersonalTodo[] } | null>(`{"todos": coalesce(*[_id == $id][0].todos, *[_id == $draft][0].todos)}`, { id: PERSONAL_ID, draft: `drafts.${PERSONAL_ID}` })
   return row?.todos ?? []
 }
 
