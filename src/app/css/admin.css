@@ -1314,3 +1314,24 @@ a:has(> .a-link-pending.on) { cursor: progress; }
   .admin *, .admin *::before, .admin *::after, .admin *::backdrop { transition: none !important; animation: none !important; }
   .admin :active { transform: none !important; }
 }
+
+/* ── Call sheet, laid out for paper (/admin/call-sheet/<project>/<sheet>) ── */
+.cs-print { max-width: 820px; margin: 0 auto; padding: 32px 24px 64px; color: #111; background: #fff; font-size: 13px; line-height: 1.45; }
+.cs-print h1 { margin: 0; font-size: 26px; line-height: 1.15; }
+.cs-print h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.cs-p-kicker { margin: 0 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #a0522d; }
+.cs-p-sub { margin: 4px 0 0; color: #444; }
+.cs-p-head { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 2px solid #111; }
+.cs-p-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0 0 18px; }
+.cs-p-facts dt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #666; }
+.cs-p-facts dd { margin: 0; white-space: pre-wrap; }
+.cs-p-block { margin: 0 0 18px; break-inside: avoid; }
+.cs-print table { width: 100%; border-collapse: collapse; }
+.cs-print th, .cs-print td { padding: 5px 6px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+.cs-print th { font-size: 11px; color: #666; font-weight: 600; }
+.cs-p-time { width: 90px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cs-p-print { float: right; }
+@media print {
+  .cs-p-print { display: none; }
+  .cs-print { padding: 0; }
+}

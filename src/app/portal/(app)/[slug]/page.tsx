@@ -10,6 +10,8 @@ import { DocumentsToSign } from '@/portal/documents-to-sign'
 import { billingStatus, CLIENT_STAGES, clientStage } from '@/portal/library'
 import { PaymentList } from '@/portal/payment-list'
 import { PortalFiles } from '@/portal/portal-files'
+import { PortalTodos } from '@/portal/todos'
+import { getProject as officeProject } from '@/admin/data'
 import { listRequests } from '@/portal/sign-store'
 import { fmtDate, ProducerCard, StageBar } from '@/portal/ui'
 
@@ -27,11 +29,13 @@ export default async function PortalProject({ params, searchParams }: Props) {
   const { projects, session, clients, payments } = await requireAccess()
   const p = projects.find((x) => x.slug === slug)
   if (!p) notFound()
-  const [ps, toSign, gals] = await Promise.all([
+  const [ps, toSign, gals, todos] = await Promise.all([
     getPortalSettings(),
     // Only the client's own documents: people's releases never show in a portal.
     listRequests({ projectId: p._id, clientIds: clients.map((c) => c._id) }).then((l) => l.filter((r) => r.audience === 'client')).catch(() => []),
     galleriesForClients(clients.map((c) => c._id)).then((l) => l.filter((g) => g.projectId === p._id && !isExpired(g))).catch(() => []),
+    // The to-dos live with the back office's notes on the project; only their text and ticks come through.
+    officeProject(p._id).then((o) => (o?.office.todos ?? []).map((t) => ({ _key: t._key, text: t.text, done: t.done }))).catch(() => []),
   ])
   const me = clients.flatMap((c) => c.contacts).find((c) => c.email?.toLowerCase() === session.email)
   const billing = billingStatus(p.billing)
@@ -59,6 +63,7 @@ export default async function PortalProject({ params, searchParams }: Props) {
 
       <div className="p-cards">
         <DocumentsToSign requests={toSign} />
+        <PortalTodos project={p.slug!} initial={todos} readOnly={Boolean(session.preview || session.guest)} />
         {gals.length > 0 && (
           <section className="p-card" aria-labelledby="photos-h">
             <h2 id="photos-h" className="p-label">Your photos</h2>

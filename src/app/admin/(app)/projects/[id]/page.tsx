@@ -25,6 +25,8 @@ import { NoteForm } from '@/admin/ui/note-form'
 import { PaymentsCard } from '@/admin/ui/payments-card'
 import { CopyButton, NextUp, ProjectMenu, ProjectProgress, StageStrip, type MenuLink } from '@/admin/ui/project'
 import { QuoteCard } from '@/admin/ui/quote-card'
+import { CallSheets } from '@/admin/ui/call-sheets'
+import { Todos } from '@/admin/ui/todos'
 import { requestRow, sendProjects, sendTemplates } from '@/admin/sign-rows'
 import { RequestTable, SendDocumentToggle, type RequestRow, type SendTemplate } from '@/admin/ui/sign-requests'
 import { ReviewEmail } from '@/admin/ui/review-email'
@@ -53,12 +55,16 @@ export async function generateMetadata({ params }: Props) {
 /** The page's sections. `?tab=` picks one, so each has its own address; anything else shows Overview. */
 const TABS = [
   { key: 'overview', label: 'Overview' },
-  { key: 'emails', label: 'Emails' },
-  { key: 'money', label: 'Money' },
+  { key: 'review', label: 'Review' },
   { key: 'files', label: 'Files' },
-  { key: 'portal', label: 'Portal' },
+  { key: 'calls', label: 'Call sheets' },
+  { key: 'money', label: 'Money' },
   { key: 'documents', label: 'Documents' },
+  { key: 'emails', label: 'Emails' },
+  { key: 'todo', label: 'To-do' },
 ] as const
+/** Older links to tabs that were renamed. */
+const TAB_ALIAS: Record<string, string> = { portal: 'review' }
 type Tab = (typeof TABS)[number]['key']
 
 const studioHref = (id: string) => `/studio/portal/structure/clientProject;${encodeURIComponent(id)}`
@@ -164,7 +170,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   if (!p) notFound()
   const compose = admin.viewOnly ? null : await composerSetup(p, isSalesStage(p.pipelineStage) && (p.office.lead?.email || p.office.lead?.name) ? leadPerson(p) : undefined)
   const asked = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab
-  const tab: Tab = TABS.find((x) => x.key === asked)?.key ?? 'overview'
+  const tab: Tab = TABS.find((x) => x.key === (TAB_ALIAS[asked ?? ''] ?? asked))?.key ?? 'overview'
 
   const t = today()
   const si = stageIndex(p.pipelineStage)
@@ -185,6 +191,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const log = [...(p.office.log ?? [])].sort((a, b) => b.at.localeCompare(a.at))
   const lastContact = log.find((l) => isContactLog(l.kind))
   const production = PIPELINE_STAGES.filter((s) => s.group === 'production')
+  const typeName = p.projectType && p.projectType !== 'retainer' ? PROJECT_TYPES.find((x) => x.value === p.projectType)?.title : undefined
 
   // The one thing to do next, while the stage still has steps open (once they're ticked, Next up offers the move).
   const stepsOpen = checklist(p).some((c) => !c.done)
@@ -235,11 +242,11 @@ export default async function ProjectPage({ params, searchParams }: Props) {
 
   // And the Portal tab: this project's photo galleries, so they can be found from the project.
   let galleries: GallerySummary[] = []
-  if (tab === 'portal') galleries = (await listGalleries().catch(() => [])).filter((g) => g.projectId === p._id)
+  if (tab === 'review') galleries = (await listGalleries().catch(() => [])).filter((g) => g.projectId === p._id)
 
   const group = sales ? PIPELINE_STAGES.filter((s) => s.group === 'sales') : production
   const stageBlock = (
-    <section className="sa-card sa-stage" aria-label="Stage">
+    <section className="sa-stage pj-stagebar" aria-label="Stage">
       <StageStrip current={p.pipelineStage} stages={group.map((s) => ({ title: s.title, value: s.value, when: history.get(s.value) ? fmtDate(history.get(s.value)!) : undefined }))} />
       <div className="sa-stage-foot">
         {sales && <Link className="text-link small" href={leadPage}>Lead page</Link>}
@@ -259,6 +266,11 @@ export default async function ProjectPage({ params, searchParams }: Props) {
               {p.client._id ? <Link className="text-link-plain" href={`/admin/clients/${p.client._id}`}>{p.client.organizationName}</Link> : p.client.organizationName}
             </span>
             <h1 className="a-h1 sa-h1">{p.title}</h1>
+            <p className="small m0 pj-sub-head">
+              <strong>{p.quoteAmount ? cad(p.quoteAmount) : 'No value yet'}</strong>
+              <span className="muted"> · {p.projectType === 'retainer' ? 'Retainer' : 'One-off'}{typeName ? ` · ${typeName}` : ''}</span>
+              {lastContact && <span className="muted"> · Last contact {fmtDate(lastContact.at)}: {lastContact.text.slice(0, 80)}</span>}
+            </p>
           </div>
           <div className="btn-row">
             {/* Keyed on ?email=1 so Next up's "Email the client" can open it. */}
@@ -271,6 +283,8 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <p className="sa-chips" role="status"><span className="sa-chip is-hot">Archived{p.declinedAt ? ` · declined ${fmtDate(p.declinedAt)}` : ''}</span><span className="sa-muted small">Unarchive under More</span></p>
         )}
 
+        {stageBlock}
+
         <div className="a-pending-scope">
         <nav className="pj-tabs" aria-label="Project sections">
           {TABS.map((x) => (
@@ -281,7 +295,6 @@ export default async function ProjectPage({ params, searchParams }: Props) {
 
         {tab === 'overview' && (
           <div className="sa-stack">
-            {stageBlock}
             {/* Next up's one primary: its own "Move to …" once the stage's steps are ticked, otherwise the action below. */}
             <NextUp
               stage={stage}
@@ -309,7 +322,19 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           </Money>
           </div>
         )}
-        {tab === 'portal' && <Portal p={p} si={si} lib={lib} viewAs={viewAs} clientPath={clientPath} preBooking={preBooking} galleries={galleries} to={emailed.map((c) => c.name.split(' ')[0]).join(', ') || 'the client'} />}
+        {tab === 'review' && <Portal p={p} si={si} lib={lib} viewAs={viewAs} clientPath={clientPath} preBooking={preBooking} galleries={galleries} to={emailed.map((c) => c.name.split(' ')[0]).join(', ') || 'the client'} />}
+        {tab === 'calls' && (
+          <div className="pj-body">
+            <CallSheets
+              projectId={p._id}
+              initial={p.office.callSheets ?? []}
+              readOnly={Boolean(admin.viewOnly)}
+              suggest={p.schedule.filter((x) => x.kind === 'shoot' && x.start).map((x) => ({ date: x.start.slice(0, 10), location: x.location, time: x.time }))}
+              crewSuggest={(p.client.contacts ?? []).filter((c) => c.name).slice(0, 2).map((c) => ({ _key: c._key ?? c.name, name: c.name, role: c.role ?? 'Client', email: c.email, phone: c.phone }))}
+            />
+          </div>
+        )}
+        {tab === 'todo' && <div className="pj-body"><Todos projectId={p._id} initial={p.office.todos ?? []} readOnly={Boolean(admin.viewOnly)} /></div>}
         {tab === 'documents' && (
           <div className="stack pj-narrow ap-gap-4 pj-body">
             <QuoteCard

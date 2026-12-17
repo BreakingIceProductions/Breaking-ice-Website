@@ -68,6 +68,37 @@ export type OfficeState = {
   lead?: LeadDetails
   /** Emails written and sent from the composer on the lead or project page, newest first (up to 50). */
   emails?: import('./email-templates-shared').SentEmail[]
+  /** The project's to-do list. The client sees it on their project page and can tick items off too. */
+  todos?: Todo[]
+  /** One call sheet per shoot day (the Call sheets tab). Private to the back office until printed or shared. */
+  callSheets?: CallSheet[]
+}
+
+export type Todo = { _key: string; text: string; done?: boolean; doneAt?: string; doneBy?: string; at?: string }
+
+export type CallSheetPerson = { _key: string; name: string; role?: string; call?: string; phone?: string; email?: string }
+export type CallSheet = {
+  _key: string
+  /** YYYY-MM-DD */
+  date: string
+  generalCall?: string
+  wrap?: string
+  location?: string
+  address?: string
+  parking?: string
+  weather?: string
+  hospital?: string
+  /** One line per beat of the day: a time and what happens. */
+  schedule?: { _key: string; time?: string; text: string }[]
+  crew?: CallSheetPerson[]
+  talent?: CallSheetPerson[]
+  contacts?: CallSheetPerson[]
+  meals?: string
+  radios?: string
+  wardrobe?: string
+  gear?: string
+  notes?: string
+  updatedAt?: string
 }
 
 export type LeadDetails = {

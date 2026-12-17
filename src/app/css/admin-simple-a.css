@@ -262,3 +262,39 @@
 .admin .sa-next .btn.sa-next-dismiss { background: transparent; color: inherit; border: 1px solid color-mix(in srgb, var(--on-solid) 35%, transparent); }
 .admin .sa-next .btn.sa-next-dismiss:hover { background: color-mix(in srgb, var(--on-solid) 8%, transparent); }
 .admin .sa-next .btn.sa-next-dismiss:focus-visible { outline-color: var(--on-solid); }
+
+/* ── Project page: the stage bar across the top (every tab), Boda-style: done stages copper with a tick ── */
+.admin .pj-stagebar { display: flex; margin: 0 0 var(--space-4); padding: 0; }
+.admin .pj-stagebar .sa-stages .is-done .sa-stage-bar { background: var(--a-accent); opacity: .75; }
+.admin .pj-stagebar .sa-stages .is-done .sa-stage-name::before { content: '✓ '; color: var(--a-accent); }
+.admin .pj-stagebar .sa-stages .is-current .sa-stage-bar { opacity: 1; }
+.admin .pj-sub-head { margin-top: 4px; }
+
+/* ── To-do tab ── */
+.admin .tdo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.admin .tdo-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--a-hairline); }
+.admin .tdo-item .pj-check { flex: 1 1 260px; }
+.admin .tdo-item.is-done .pj-check span { text-decoration: line-through; color: var(--a-muted); }
+.admin .tdo-actions { display: flex; gap: var(--space-3); }
+.admin .tdo-add, .admin .tdo-edit { display: flex; gap: var(--space-2); align-items: center; flex: 1 1 100%; }
+.admin .tdo-add .input, .admin .tdo-edit .input { flex: 1; min-width: 0; }
+.admin .tdo-add { margin-top: var(--space-3); }
+
+/* ── Call sheets tab ── */
+.admin .cs-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.admin .cs-new .input { width: auto; }
+.admin .cs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.admin .cs-caret { margin-left: auto; color: var(--a-muted); }
+.admin .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }
+.admin .cs-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.admin .cs-field.is-wide { grid-column: 1 / -1; }
+.admin .cs-block { margin: 0; padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--a-hairline); display: flex; flex-direction: column; gap: var(--space-2); }
+.admin .cs-block legend { padding: 0; margin-bottom: var(--space-2); }
+.admin .cs-block > .linklike { align-self: flex-start; }
+.admin .cs-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.admin .cs-row { display: grid; gap: var(--space-2); align-items: center; }
+.admin .cs-row-2 { grid-template-columns: 120px minmax(0, 1fr) auto; }
+.admin .cs-row-5 { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 110px minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+@media (max-width: 760px) {
+  .admin .cs-row-5 { grid-template-columns: 1fr 1fr; }
+}
