@@ -386,3 +386,16 @@
 .admin .em-feed > li.is-reply .sa-icon { background: var(--a-good-tint); color: var(--a-good); }
 .admin .em-opened { color: var(--a-good); }
 .admin .em-bounced { color: var(--a-bad); font-weight: 600; }
+/* Documents tab: call recaps, rights and licenses */
+.admin .dx-form { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.admin .dx-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.admin .dx-row .input { flex: 1 1 220px; }
+.admin .dx-date { flex: 0 0 160px !important; }
+.admin .dx-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.admin .dx-list > li { padding: 10px 0; border-top: 1px solid var(--a-hairline); }
+.admin .dx-list summary { cursor: pointer; }
+.admin .dx-body { white-space: pre-wrap; font: inherit; margin: var(--space-2) 0; padding: 12px 14px; border-radius: var(--a-radius-in); background: var(--a-tint); }
+.admin .dx-right { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-3); align-items: center; }
+.admin .dx-add { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.admin .dx-add .input { flex: 1 1 200px; min-width: 0; }
+.admin .dx-group { margin: var(--space-3) 0 0; font-size: var(--a-fs-label); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--a-muted); }

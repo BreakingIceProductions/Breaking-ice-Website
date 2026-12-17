@@ -72,6 +72,8 @@ export type OfficeState = {
   todos?: Todo[]
   /** One call sheet per shoot day (the Call sheets tab). Private to the back office until printed or shared. */
   callSheets?: CallSheet[]
+  recaps?: CallRecap[]
+  rights?: RightsItem[]
   /** What the project cost to make (Money tab, Costs and profit). Before GST. */
   costs?: CostItem[]
   /** Time logged on the project (Money tab, Time). */
@@ -109,6 +111,12 @@ export type CallSheet = {
   notes?: string
   updatedAt?: string
 }
+/** A call recap: written by hand or drafted by Claude from notes. The client sees it on their project page once published. */
+export type CallRecap = { _key: string; title: string; date: string; body: string; published?: boolean; publishedAt?: string; at: string; drafted?: boolean }
+
+/** Music, stock, talent or a location we have the right to use, where it can run and until when. */
+export type RightsItem = { _key: string; item: string; kind: 'music' | 'stock' | 'talent' | 'location' | 'other'; where?: string; expires?: string; link?: string; note?: string; at: string }
+
 /** A to-do on the To-do page's Personal list: never shown to a client. */
 export type PersonalTodo = Todo & { due?: string; list?: string; /** Where it came from, when it was copied in (like TickTick). */ source?: string; sourceId?: string }
 

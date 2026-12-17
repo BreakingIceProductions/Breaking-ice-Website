@@ -30,6 +30,7 @@ import { QuoteCard } from '@/admin/ui/quote-card'
 import { CallSheets } from '@/admin/ui/call-sheets'
 import { Todos } from '@/admin/ui/todos'
 import { MoneyExtras } from '@/admin/ui/money-extras'
+import { CallRecaps, RightsList } from '@/admin/ui/doc-extras'
 import { requestRow, sendProjects, sendTemplates } from '@/admin/sign-rows'
 import { RequestTable, SendDocumentToggle, type RequestRow, type SendTemplate } from '@/admin/ui/sign-requests'
 import { ReviewEmail } from '@/admin/ui/review-email'
@@ -252,6 +253,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
     docTemplates = sendTemplates(templates)
   }
 
+  const clientDocs = docRows.filter((r) => r.audience === 'client')
   // And the Portal tab: this project's photo galleries, so they can be found from the project.
   let galleries: GallerySummary[] = []
   if (tab === 'review') galleries = (await listGalleries().catch(() => [])).filter((g) => g.projectId === p._id)
@@ -357,6 +359,11 @@ export default async function ProjectPage({ params, searchParams }: Props) {
         {tab === 'todo' && <div className="pj-body"><Todos projectId={p._id} initial={p.office.todos ?? []} readOnly={Boolean(admin.viewOnly)} /></div>}
         {tab === 'documents' && (
           <div className="stack pj-narrow ap-gap-4 pj-body">
+            <CallRecaps projectId={p._id} initial={p.office.recaps ?? []} readOnly={Boolean(admin.viewOnly)} />
+            <h2 className="dx-group">Contract</h2>
+            {p.driveFolderId && (
+              <p className="small m0"><a className="text-link" href={`https://drive.google.com/drive/folders/${p.driveFolderId}`} target="_blank" rel="noopener noreferrer">Project folder in Drive, signed contracts go in its Contract folder ↗<span className="sr-only"> (opens in a new tab)</span></a></p>
+            )}
             <QuoteCard
               projectId={p._id}
               quote={p.quote}
@@ -374,20 +381,28 @@ export default async function ProjectPage({ params, searchParams }: Props) {
               <div className="a-card-head">
                 <h2 id="h-to-sign" className="a-h2">Documents to sign</h2>
                 <span className="sa-chips">
-                  {docRows.length > 0 && <span className="sa-chip">{docRows.filter((r) => r.status === 'out' || r.status === 'viewed').length} out</span>}
-                  {docRows.length > 0 && <span className="sa-chip">{docRows.filter((r) => r.status === 'signed').length} signed</span>}
+                  {clientDocs.length > 0 && <span className="sa-chip">{clientDocs.filter((r) => r.status === 'out' || r.status === 'viewed').length} out</span>}
+                  {clientDocs.length > 0 && <span className={`sa-chip${clientDocs.some((r) => r.status === 'signed') ? ' is-good' : ''}`}>{clientDocs.filter((r) => r.status === 'signed').length} signed</span>}
                   <HelpTip label="About documents to sign">
                     Agreements, sign-offs and releases. Wording lives in the <Link className="text-link" href="/admin/library">Library</Link>. Signed copies are saved to this project’s Drive folder (Contract for the client’s documents, Releases for people’s) when it has one.
                   </HelpTip>
                 </span>
               </div>
-              <RequestTable rows={docRows} showProject={false} empty="None yet" />
+              <RequestTable rows={docRows.filter((r) => r.audience === 'client')} showProject={false} empty="None yet" />
               {!admin.viewOnly && (
                 <div className="pj-sub">
                   <SendDocumentToggle templates={docTemplates} projects={sendProjects([{ ...p, archived: false }])} projectId={p._id} />
                 </div>
               )}
             </section>
+            <section className="p-card sa-docs" aria-labelledby="h-crew-docs">
+              <div className="a-card-head">
+                <h2 id="h-crew-docs" className="a-h2">Crew agreements and releases</h2>
+                <HelpTip label="About crew agreements">Contractor agreements and releases for people on the shoot. Each person signs by their own link; the client never sees these. Send one with Send a document above, picking a document for a person.</HelpTip>
+              </div>
+              <RequestTable rows={docRows.filter((r) => r.audience !== 'client')} showProject={false} empty="None yet" />
+            </section>
+            <RightsList projectId={p._id} initial={p.office.rights ?? []} readOnly={Boolean(admin.viewOnly)} />
           </div>
         )}
         </div>
