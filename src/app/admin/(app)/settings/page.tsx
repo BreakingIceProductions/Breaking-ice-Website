@@ -68,7 +68,7 @@ export default async function Settings({ searchParams }: Props) {
   // Set up in Vercel rather than signed in to, so the row's action looks again once the steps are done.
   const checkAgain = (label: string) => <a className="btn btn-secondary btn-sm" href="/admin/settings">Check again<span className="sr-only"> for {label}</span></a>
   const state = (on: boolean, ready: boolean, onText = 'Connected', since?: string) => (
-    <StateDot tone={on ? 'on' : 'off'} label={on && since ? since : undefined}>{on ? onText : ready ? 'Not connected' : 'Not set up'}</StateDot>
+    <StateDot tone={on ? 'on' : ready ? 'warn' : 'off'} label={on && since ? since : undefined}>{on ? onText : ready ? 'Not connected' : 'Not set up'}</StateDot>
   )
 
   return (

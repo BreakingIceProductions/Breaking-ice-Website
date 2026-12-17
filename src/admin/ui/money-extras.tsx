@@ -100,21 +100,21 @@ export function MoneyExtras({ projectId, price, initialCosts, initialTime, initi
               totalLabel={kept != null && kept < 0 ? 'over budget' : 'kept'}
               parts={[
                 ...byKind.map((k) => ({ ...k, note: `${Math.round((k.value / price) * 100)}% of the price` })),
-                { label: 'Kept', value: Math.max(0, kept ?? 0), text: cad(Math.max(0, kept ?? 0)), tone: 'accent' as Tone, note: margin != null ? `${margin}% margin` : undefined },
+                { label: 'Kept', value: Math.max(0, kept ?? 0), text: cad(Math.max(0, kept ?? 0)), tone: 'good' as Tone, note: margin != null ? `${margin}% margin` : undefined },
               ]}
             />
           ) : spent > 0 ? (
             <Donut total={cad(spent)} totalLabel="spent" parts={byKind} />
           ) : null}
           <div className="mx-margin">
-            <Ring value={margin != null ? Math.max(0, margin) : null}><strong>{margin != null ? `${margin}%` : '—'}</strong><span className="small muted">margin</span></Ring>
+            <Ring value={margin != null ? Math.max(0, margin) : null} tone={margin == null ? undefined : margin >= 40 ? 'good' : margin < 15 ? 'bad' : 'accent'}><strong className={margin == null ? undefined : margin >= 40 ? 'mx-good' : margin < 15 ? 'mx-bad' : undefined}>{margin != null ? `${margin}%` : '—'}</strong><span className="small muted">margin</span></Ring>
             <div className="mx-tiles mx-tiles-2">
               <Tile label="Price" value={price ? cad(price) : 'Not set'} sub={price ? 'Quote total, before GST' : 'Set the quote total on Documents'} />
               <Tile label="Costs" value={cad(spent)} sub={`${costs.length} ${costs.length === 1 ? 'item' : 'items'}`} />
             </div>
           </div>
         </div>
-        {price ? <SplitBar parts={[{ label: 'Costs', value: spent, text: cad(spent), tone: 'strong' }, { label: 'Kept', value: Math.max(0, kept ?? 0), text: cad(Math.max(0, kept ?? 0)), tone: 'accent' }]} /> : null}
+        {price ? <SplitBar parts={[{ label: 'Costs', value: spent, text: cad(spent), tone: 'strong' }, { label: kept != null && kept < 0 ? 'Over budget' : 'Kept', value: Math.max(0, kept ?? 0) || (kept != null && kept < 0 ? -kept : 0), text: cad(Math.abs(kept ?? 0)), tone: kept != null && kept < 0 ? 'bad' : 'good' }]} /> : null}
         {costs.length ? (
           <ul className="mx-list">
             {costs.map((c) => (

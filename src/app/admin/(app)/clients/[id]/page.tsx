@@ -85,7 +85,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
           {c.projects.length > 0 && <dd className="sc-kpi-mark"><Segments total={c.projects.length} done={delivered} label={`${delivered} of ${c.projects.length} delivered`} /><span className="sa-muted small" aria-hidden="true">{delivered} delivered</span></dd>}
         </div>
         <div className="a-kpi" title="Invoiced through Zoho Books"><dt className="a-kpi-label">Invoiced</dt><dd className="a-kpi-num">{cad(c.billed)}</dd></div>
-        <div className={`a-kpi${outstanding > 0 ? ' is-hot' : ''}`}><dt className="a-kpi-label">Outstanding</dt><dd className="a-kpi-num">{cad(outstanding)}</dd>{outstanding <= 0 && c.billed > 0 && <dd className="sc-kpi-mark"><span className="sb-chip sb-ok"><span className="sb-dot" aria-hidden="true" />Paid up</span></dd>}</div>
+        <div className={`a-kpi${outstanding > 0 ? ' is-hot' : c.billed > 0 ? ' is-good' : ''}`}><dt className="a-kpi-label">Outstanding</dt><dd className="a-kpi-num">{cad(outstanding)}</dd>{outstanding <= 0 && c.billed > 0 && <dd className="sc-kpi-mark"><span className="sb-chip sb-ok"><span className="sb-dot" aria-hidden="true" />Paid up</span></dd>}</div>
         <div className="a-kpi"><dt className="a-kpi-label">Last activity</dt><dd className="a-kpi-num ap-kpi-num-sm">{c.lastActivity ? fmtAgo(c.lastActivity) : '—'}</dd></div>
       </dl>
 

@@ -1359,3 +1359,20 @@ a:has(> .a-link-pending.on) { cursor: progress; }
 .a-shell[data-side='collapsed'] .a-conns .a-nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .a-shell[data-side='collapsed'] .a-conns ul { justify-items: center; }
 .a-shell[data-side='collapsed'] .a-conns li { grid-template-columns: 10px; }
+
+/* Red and green: good news (paid, done, healthy) and things gone wrong (overdue, over budget, signed out). */
+.gx-good { --gx-c: var(--a-good); }
+.gx-bad { --gx-c: var(--a-bad); }
+.admin .gx-dot.gx-dot-good { background: var(--a-good); border: 0; }
+.admin .gx-dot.gx-dot-bad { background: var(--a-bad); border: 0; box-shadow: 0 0 0 3px var(--a-bad-tint); }
+.admin .mx-good { color: var(--a-good); }
+.admin .mx-bad { color: var(--a-bad); }
+.admin .sb-ok { background: var(--a-good-tint); color: var(--a-good); }
+.admin .sb-ok .sb-dot { background: var(--a-good); }
+.admin .sb-hot { background: var(--a-bad); color: #fff; }
+.admin .sb-hot .sb-dot { background: #fff; }
+.admin .sd-on .sd-state-dot { background: var(--a-good); }
+.admin .sd-warn .sd-state-dot { background: var(--a-bad); }
+.a-kpi.is-bad { border-color: var(--a-bad); }
+.a-kpi.is-bad .a-kpi-num { color: var(--a-bad); }
+.a-kpi.is-good .a-kpi-num { color: var(--a-good); }

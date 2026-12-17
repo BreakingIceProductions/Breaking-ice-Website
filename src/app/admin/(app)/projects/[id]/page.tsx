@@ -158,7 +158,7 @@ function moneyParts(p: OfficeProject) {
   const billed = live.reduce((n, i) => n + i.amount, 0)
   const left = Math.max(0, total - billed)
   return [
-    { label: 'Paid', value: paid, text: cad(paid), tone: 'accent' as const },
+    { label: 'Paid', value: paid, text: cad(paid), tone: 'good' as const },
     { label: 'Billed, not paid', value: billed - paid, text: cad(billed - paid), tone: 'soft' as const },
     { label: 'Left to bill', value: left, text: cad(left), tone: 'dashed' as const },
   ]
@@ -388,7 +388,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
 
 /* ── Cuts: one card per video or document, poster frame and a status dot ── */
 
-const REVIEW_TONE = { 'in-progress': 'quiet', 'awaiting-feedback': 'wait', 'changes-requested': 'accent', approved: 'done' } as const
+const REVIEW_TONE = { 'in-progress': 'quiet', 'awaiting-feedback': 'wait', 'changes-requested': 'accent', approved: 'good' } as const
 
 function Cuts({ p, lib, detail }: { p: OfficeProject; lib: string; detail?: boolean }) {
   const finder = (d: OfficeProject['deliverables'][number]) => `${lib}/${versionPath(d).map(encodeURIComponent).join('/')}`
@@ -575,7 +575,7 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
                 {trail.map((x) => (
                   <li key={x.key} className={x.done ? 'is-done' : ''}>
                     <span><span className="ov-mark" aria-hidden="true">{x.done ? '✓' : '○'}</span>{x.text}</span>
-                    {x.done ? <span className="small muted">{x.done}</span> : <span className={`sa-chip${x.hot ? ' is-hot' : ''}`}>{x.wait}</span>}
+                    {x.done ? <span className="small muted">{x.done}</span> : <span className={`sa-chip${x.hot ? (x.wait?.endsWith('overdue') ? ' is-bad' : ' is-hot') : ''}`}>{x.wait}</span>}
                   </li>
                 ))}
               </ul>
@@ -784,7 +784,7 @@ function Money({ p, si, zohoOrg, children }: { p: OfficeProject; si: number; zoh
                 {invoices.map((i) => (
                   <li key={i._key}>
                     <a href={zohoOrg ? invoiceUrl(zohoOrg, i.id) : 'https://books.zohocloud.ca'} target="_blank" rel="noopener noreferrer">
-                      <span className="stack"><strong>Invoice {i.number ?? i.id}</strong><span className="muted small">{i.kind === 'deposit' ? 'Deposit' : i.kind === 'retainer' ? 'Retainer' : 'Balance'} · {cad(i.amount)} · {INVOICE_WORD[i.status ?? 'draft'] ?? i.status}</span></span>
+                      <span className="stack"><strong>Invoice {i.number ?? i.id}</strong><span className="muted small">{i.kind === 'deposit' ? 'Deposit' : i.kind === 'retainer' ? 'Retainer' : 'Balance'} · {cad(i.amount)} · <span className={i.status === 'paid' ? 'mx-good' : i.status === 'overdue' ? 'mx-bad' : undefined}>{INVOICE_WORD[i.status ?? 'draft'] ?? i.status}</span></span></span>
                       <span aria-hidden="true">↗</span>
                       <span className="sr-only">(opens Zoho Books)</span>
                     </a>

@@ -12,8 +12,8 @@ const vars = (v: Record<string, string>) => v as CSSProperties
 
 /** Marks cycle through one copper, the text colour at three strengths, a second copper, then a hollow one. */
 const TONES = 6
-export type Tone = 'accent' | 'text' | 'strong' | 'soft' | 'alt' | 'dashed'
-const TONE_CLASS: Record<Tone, string> = { accent: 'gx-t0', text: 'gx-t1', strong: 'gx-t2', soft: 'gx-t3', alt: 'gx-t4', dashed: 'gx-dashed' }
+export type Tone = 'accent' | 'text' | 'strong' | 'soft' | 'alt' | 'dashed' | 'good' | 'bad'
+const TONE_CLASS: Record<Tone, string> = { accent: 'gx-t0', text: 'gx-t1', strong: 'gx-t2', soft: 'gx-t3', alt: 'gx-t4', dashed: 'gx-dashed', good: 'gx-good', bad: 'gx-bad' }
 const toneAt = (i: number) => `gx-t${i % TONES}`
 
 /** A value against a whole (0 to 1). The tick marks a goal or an even pace. */
@@ -93,10 +93,10 @@ export function Donut({ parts, total, totalLabel }: { parts: (Part & { note?: st
 }
 
 /** One share as a small ring, the percentage inside it. `value` is 0 to 100, or null when there is nothing to divide by. */
-export function Ring({ value, children }: { value: number | null; children?: ReactNode }) {
+export function Ring({ value, children, tone }: { value: number | null; children?: ReactNode; tone?: Tone }) {
   return (
     <span className="gx-ring">
-      <Circle parts={[{ key: 'v', share: pct(value ?? 0, 100), cls: 'gx-t0' }]} />
+      <Circle parts={[{ key: 'v', share: pct(value ?? 0, 100), cls: tone ? TONE_CLASS[tone] : 'gx-t0' }]} />
       <span className="gx-ring-mid">{children ?? (value === null ? '—' : `${value}%`)}</span>
     </span>
   )
@@ -151,6 +151,6 @@ export function Segments({ total, done, current, label, big }: { total: number; 
 }
 
 /** A status dot. `tone`: copper for "with you", ink for done, hollow for waiting, faint for not started. */
-export function Dot({ tone = 'quiet', label }: { tone?: 'accent' | 'done' | 'wait' | 'quiet'; label?: string }) {
+export function Dot({ tone = 'quiet', label }: { tone?: 'accent' | 'done' | 'wait' | 'quiet' | 'good' | 'bad'; label?: string }) {
   return <span className={`gx-dot gx-dot-${tone}`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />
 }

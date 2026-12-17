@@ -114,12 +114,12 @@ function NeedRow({ n }: { n: Need }) {
   return (
     <DismissableRow projectId={n.projectId} dismissKey={n.dismissKey} label={`${n.title}: ${n.detail}`}>
       <Link href={n.href} className="sa-need">
-        <Dot tone={n.urgent ? 'accent' : n.waiting ? 'wait' : 'done'} label={n.urgent ? 'Urgent' : undefined} />
+        <Dot tone={n.urgent ? 'bad' : n.waiting ? 'wait' : 'done'} label={n.urgent ? 'Urgent' : undefined} />
         <span className="sa-need-text">
           <strong>{n.title}</strong>
           <span className="sa-need-sub">{n.client ? `${n.client} · ` : ''}{n.detail}</span>
         </span>
-        {n.when && <span className={`sa-chip${n.urgent ? ' is-hot' : ''}`}>{n.when}</span>}
+        {n.when && <span className={`sa-chip${n.urgent ? ' is-bad' : ''}`}>{n.when}</span>}
         {!n.nudge && <span className="sa-verb">{n.verb}</span>}
       </Link>
       {n.nudge && (

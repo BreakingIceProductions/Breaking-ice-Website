@@ -110,7 +110,7 @@ function goalStatus(g: GoalLine): React.ReactNode {
   if (g.value >= g.goal) return <>{there}<strong className="mc-hit">Goal hit</strong></>
   const size = g.unit === 'money' ? cad(Math.abs(g.gap)) : String(Math.round(Math.abs(g.gap)))
   const even = g.unit === 'money' ? Math.abs(g.gap) < 0.5 : Math.round(Math.abs(g.gap)) === 0
-  return <>{there}{even ? 'on pace' : <><strong>{size}</strong> {g.gap < 0 ? 'behind' : 'ahead of'} pace</>}</>
+  return <>{there}{even ? 'on pace' : <span className={g.gap < 0 ? 'mx-bad' : 'mx-good'}><strong>{size}</strong> {g.gap < 0 ? 'behind' : 'ahead of'} pace</span>}</>
 }
 
 /** Short status words for an owed line; the full status stays in the chip's label. */
@@ -146,7 +146,7 @@ function MoneyView({ data, canEdit, forecast }: { data: Data; canEdit: boolean; 
   const projected = recurring ? recurring.invoices.filter((i) => i.date <= v.fiscal.end).map((i) => ({ at: fiscalShare(v.fiscal, i.date), amount: i.amount })) : undefined
   const yearEndDay = fmtDate(v.fiscal.end)
   const billParts = (paid: number, billed: number, left: number) => [
-    { label: 'Paid', value: paid, text: cad(paid), tone: 'accent' as const },
+    { label: 'Paid', value: paid, text: cad(paid), tone: 'good' as const },
     { label: 'Billed, not paid', value: billed, text: cad(billed), tone: 'soft' as const },
     { label: 'Left to bill', value: left, text: cad(left), tone: 'dashed' as const },
   ]
