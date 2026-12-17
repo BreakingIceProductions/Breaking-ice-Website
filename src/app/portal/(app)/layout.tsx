@@ -8,6 +8,7 @@ import { PortalSidebar, type NavProject } from '@/portal/sidebar'
 import { PortalFooter, PortalHeader } from '@/portal/ui'
 import { ChatWidget } from '@/portal/chat-widget'
 import { countGalleriesForClients } from '@/galleries/store'
+import { campaignsFor } from '@/campaigns/data'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +38,7 @@ export default async function PortalAppLayout({ children }: { children: React.Re
             projects={nav}
             quotes={quotes.map((q) => ({ slug: q.slug, title: q.title, signed: Boolean(q.signature) }))}
             galleries={galleries}
+            campaigns={campaignsFor(clients.map((c) => c._id)).length}
             waiting={nav.reduce((n, p) => n + p.waiting, 0) + payments.filter((x) => x.status === 'due').length}
             producer={producer?.name ? { name: producer.name, role: producer.role, email: producer.email, phone: producer.phone, photo: portalImage(producer.portrait, 80, 80) } : undefined}
           />

@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     '/api/admin/library/pdf': ['./src/portal/fonts/**'],
     // …and on photo licenses.
     '/api/galleries/license': ['./src/portal/fonts/**'],
+    // Campaign concept files for the client portal.
+    '/api/portal/campaign/[slug]/[file]': ['./src/campaigns/assets/**'],
   },
   images: {
     remotePatterns: [

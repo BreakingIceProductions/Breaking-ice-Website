@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { TopPosts } from './retainer-calendar'
 import { IconFor } from './file-icon'
 import { fmtSize } from './resumable'
 import type { DriveFile } from './types'
@@ -217,8 +218,10 @@ export function Analytics({ pieces, label }: { pieces: PublerPiece[]; label: str
   if (!withData.length) return <p className="muted" style={{ margin: 0 }}>No numbers yet for {label}. They show up here a day or two after posts go out.</p>
   const shown = METRICS.filter((m) => withData.some((p) => typeof p.metrics![m.key] === 'number'))
   const totals = shown.map((m) => ({ ...m, total: withData.reduce((n, p) => n + (p.metrics![m.key] ?? 0), 0) }))
-  const sortKey: keyof PostMetrics = shown.some((m) => m.key === 'engagement') ? 'engagement' : shown[0].key
-  const top = [...withData].sort((a, b) => (b.metrics![sortKey] ?? 0) - (a.metrics![sortKey] ?? 0)).slice(0, 10)
+  // Reach per post, in date order: a small column chart so the month's rhythm is visible at a glance.
+  const series = [...withData].sort((a, b) => a.at.localeCompare(b.at))
+  const max = Math.max(1, ...series.map((p) => p.metrics!.reach ?? p.metrics!.engagement ?? 0))
+  const chartKey = series.some((p) => typeof p.metrics!.reach === 'number') ? 'reach' : 'engagement'
   return (
     <div className="stack" style={{ gap: 'var(--space-8)' }}>
       <dl className="rt-totals">
@@ -229,30 +232,23 @@ export function Analytics({ pieces, label }: { pieces: PublerPiece[]; label: str
           </div>
         ))}
       </dl>
-      <div className="stack" style={{ gap: 'var(--space-3)' }}>
-        <h3 className="rt-sub" id="rt-top-h">Top posts</h3>
-        <div className="rt-table-wrap" role="region" aria-labelledby="rt-top-h" tabIndex={0}>
-          <table className="rt-table">
-            <caption className="sr-only">Published posts in {label}, sorted by {sortKey === 'engagement' ? 'engagement' : shown[0].label.toLowerCase()}, highest first</caption>
-            <thead>
-              <tr>
-                <th scope="col">Post</th>
-                {shown.map((m) => <th key={m.key} scope="col" className="num">{m.label}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {top.map((p) => (
-                <tr key={p.id}>
-                  <th scope="row">
-                    <span className="rt-table-post">{excerpt(p.text, 70) || 'No caption'}</span>
-                    <span className="muted small">{fmtPlainDate(dayKey(p.at))} · {p.networks.map((n) => NETWORK_LABEL[n.network] ?? 'Other').join(', ')}</span>
-                  </th>
-                  {shown.map((m) => <td key={m.key} className="num">{typeof p.metrics![m.key] === 'number' ? num(p.metrics![m.key]!) : '–'}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <figure className="rt-cols" aria-label={`${chartKey === 'reach' ? 'Reach' : 'Engagement'} of each post in ${label}`}>
+        <div className="rt-cols-bars">
+          {series.map((p) => {
+            const v = p.metrics![chartKey] ?? 0
+            return (
+              <span key={p.id} className="rt-col" title={`${fmtPlainDate(dayKey(p.at))}: ${num(v)}`}>
+                <span className="rt-col-fill" style={{ height: `${Math.max(3, Math.round((v / max) * 100))}%` }} />
+                <span className="rt-col-day">{Number(dayKey(p.at).slice(8))}</span>
+              </span>
+            )
+          })}
         </div>
+        <figcaption className="rt-note">{chartKey === 'reach' ? 'Reach' : 'Engagement'} of each post, by day of the month</figcaption>
+      </figure>
+      <div className="stack" style={{ gap: 'var(--space-3)' }}>
+        <h3 className="rt-sub">Top posts</h3>
+        <TopPosts pieces={withData} />
       </div>
     </div>
   )
