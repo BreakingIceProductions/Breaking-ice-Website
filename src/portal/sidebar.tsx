@@ -20,13 +20,13 @@ export type NavProject = {
 export type NavQuote = { slug: string; title: string; signed: boolean }
 export type NavProducer = { name: string; role?: string; email?: string; phone?: string; photo?: string }
 
-type Props = { projects: NavProject[]; quotes: NavQuote[]; waiting: number; producer?: NavProducer; /** Live photo galleries this client has. */ galleries?: number }
+type Props = { projects: NavProject[]; quotes: NavQuote[]; waiting: number; producer?: NavProducer; /** Live photo galleries this client has. */ galleries?: number; /** Campaigns this client has. */ campaigns?: number }
 
 /**
  * The portal's map: Home, Quotes, each project and its sections, and who to ask.
  * A column on wide screens; on phones, a Menu button slides the same list in.
  */
-export function PortalSidebar({ projects, quotes, waiting, producer, galleries = 0 }: Props) {
+export function PortalSidebar({ projects, quotes, waiting, producer, galleries = 0, campaigns = 0 }: Props) {
   const pathname = usePathname()
   const params = useSearchParams()
   const [open, setOpen] = useState(false)
@@ -99,7 +99,7 @@ export function PortalSidebar({ projects, quotes, waiting, producer, galleries =
           Menu
           {toSign + waiting > 0 && <span className="ps-badge">{toSign + waiting}</span>}
         </button>
-        <span className="ps-bar-where">{current?.title ?? (pathname.startsWith('/portal/quotes') ? 'Quotes' : pathname.startsWith('/portal/galleries') ? 'Photos' : 'Home')}</span>
+        <span className="ps-bar-where">{current?.title ?? (pathname.startsWith('/portal/quotes') ? 'Quotes' : pathname.startsWith('/portal/galleries') ? 'Photos' : pathname.startsWith('/portal/campaigns') ? 'Campaigns' : 'Home')}</span>
       </div>
       {open && <div className="ps-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
       <aside id="portal-nav" className={`ps${open ? ' open' : ''}`} aria-label="Client portal">
@@ -127,6 +127,14 @@ export function PortalSidebar({ projects, quotes, waiting, producer, galleries =
                 <Link href="/portal/galleries" className={`ps-link${pathname.startsWith('/portal/galleries') ? ' on' : ''}`} aria-current={pathname.startsWith('/portal/galleries') ? 'page' : undefined}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 13l4-4 4 4 2-2 4 4" /><circle cx="13" cy="7.5" r="1.3" /></svg>
                   Photos
+                </Link>
+              </li>
+            )}
+            {campaigns > 0 && (
+              <li>
+                <Link href="/portal/campaigns" className={`ps-link${pathname.startsWith('/portal/campaigns') ? ' on' : ''}`} aria-current={pathname.startsWith('/portal/campaigns') ? 'page' : undefined}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l6 4V4L6 8zM15 7.5a3.5 3.5 0 0 1 0 5" /></svg>
+                  Campaigns
                 </Link>
               </li>
             )}
