@@ -14,6 +14,7 @@ import { getPeople } from '@/admin/people'
 import { FeedbackProvider } from '@/admin/ui/confirm'
 import { AdminSearch, SearchButton, type SearchItem } from '@/admin/ui/search'
 import { AdminNav, CrewNav } from '@/admin/ui/nav'
+import { ConnectionLights } from '@/admin/ui/connection-lights'
 import { PhoneMenu } from '@/admin/ui/phone-menu'
 import { SIDE_KEY, SideShell, SideToggle } from '@/admin/ui/side-toggle'
 
@@ -90,6 +91,7 @@ export default async function AdminApp({ children }: { children: React.ReactNode
           <SearchButton />
           <AdminNav needs={needs} />
           <div className="a-side-foot">
+            <Suspense fallback={null}><ConnectionLights /></Suspense>
             <div className="a-side-tools">
               <ThemeToggle />
               {signOut}
