@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation'
 import { checklist } from '@/admin/board-data'
 import { getProject } from '@/admin/data'
 import { composerSetup } from '@/admin/email-templates'
-import { fmtRange, today, TZ, fmtDate } from '@/admin/dates'
+import { daysBetween, daysSince, fmtRange, today, TZ, fmtDate } from '@/admin/dates'
 import { emailTrack, OPEN_TRACKING_NOTE, type SentEmail } from '@/admin/email-templates-shared'
 import { cad } from '@/admin/insights'
 import { isContactLog, isSalesStage } from '@/admin/lead'
@@ -23,7 +23,7 @@ import { PhoneFold } from '../../_fold'
 import { CameInField, LeadActivity, type LeadLogEntry } from '@/admin/ui/lead'
 import { NoteForm } from '@/admin/ui/note-form'
 import { PaymentsCard } from '@/admin/ui/payments-card'
-import { CopyButton, NextUp, ProjectMenu, ProjectProgress, StageStrip, type MenuLink } from '@/admin/ui/project'
+import { CopyButton, NextUp, ProjectMenu, ProjectProgress, StageLeft, StageStrip, type MenuLink } from '@/admin/ui/project'
 import { QuoteCard } from '@/admin/ui/quote-card'
 import { CallSheets } from '@/admin/ui/call-sheets'
 import { Todos } from '@/admin/ui/todos'
@@ -38,7 +38,7 @@ import { invoiceUrl, zohoConnection } from '@/admin/zoho'
 import { SITE_URL } from '@/lib/site'
 import { stripeReady } from '@/portal/config'
 import { getPortalSettings } from '@/portal/data'
-import { categoryOf, inReviewRoom, isLatest, needsVimeoPreview, versionLabel, versionPath, watchLink } from '@/portal/library'
+import { categoryOf, groupDeliverables, inReviewRoom, isLatest, needsVimeoPreview, versionLabel, versionPath, watchLink } from '@/portal/library'
 import { paymentsForProject, stripeTestMode } from '@/portal/payments'
 import type { PortalPayment } from '@/portal/types'
 import { listRequests, listTemplates } from '@/portal/sign-store'
@@ -395,7 +395,9 @@ function Cuts({ p, lib, detail }: { p: OfficeProject; lib: string; detail?: bool
   return (
     <>
     <ul className={`sa-cuts${detail ? ' sa-cuts-detail' : ''}`}>
-      {p.deliverables.map((d) => {
+      {/* On the Review tab each cut is one stack: its newest version on top, the earlier ones folded under it. On Overview, only the newest of each. */}
+      {[...groupDeliverables(p.deliverables, { includeInProgress: true }).video, ...groupDeliverables(p.deliverables, { includeInProgress: true }).document].map(({ latest: d, versions }) => {
+        const older = versions.filter((v) => v !== d).reverse()
         const room = inReviewRoom(d) ? `/admin/review/${encodeURIComponent(p._id)}/${encodeURIComponent(d._key)}` : undefined
         // A ProRes delivery has no review room: its Vimeo copy once ready, otherwise the library.
         const out = !room ? (needsVimeoPreview(d) ? watchLink(d) : (d.shareUrl ?? d.fileUrl)) : undefined
@@ -428,6 +430,24 @@ function Cuts({ p, lib, detail }: { p: OfficeProject; lib: string; detail?: bool
                 {href !== finder(d) && <Link className="text-link small" href={finder(d)}>Files<span className="sr-only"> for {d.title} in Clients</span></Link>}
               </span>
             )}
+            {detail && older.length > 0 && (
+              <details className="sa-older">
+                <summary className="small">{older.length} earlier version{older.length === 1 ? '' : 's'}</summary>
+                <ul>
+                  {older.map((v) => {
+                    const vroom = inReviewRoom(v) ? `/admin/review/${encodeURIComponent(p._id)}/${encodeURIComponent(v._key)}` : undefined
+                    const vout = !vroom ? (needsVimeoPreview(v) ? watchLink(v) : (v.shareUrl ?? v.fileUrl)) : undefined
+                    const label = <>{versionLabel(v)} · {v.openComments ? `${v.openComments} open` : (REVIEW_WORD[v.status] ?? v.status)}{v.date ? ` · ${fmtDate(v.date)}` : ''}</>
+                    return (
+                      <li key={v._key}>
+                        <Dot tone={REVIEW_TONE[v.status] ?? 'quiet'} />
+                        {vout ? <a className="text-link-plain" href={vout} target="_blank" rel="noopener noreferrer">{label}<span className="sr-only"> (opens in a new tab)</span></a> : <Link className="text-link-plain" href={vroom ?? finder(v)}>{label}</Link>}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </details>
+            )}
           </li>
         )
       })}
@@ -444,10 +464,14 @@ type LogEntry = NonNullable<OfficeProject['office']['log']>[number]
 function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeProject; stage: string; si: number; t: string; log: LogEntry[]; lastContact?: LogEntry; lib: string; base: string }) {
   const contacts = p.client.contacts ?? []
   const main = contacts[0]
+  const mainName = main?.name ?? 'the client'
   const total = p.quote?.signature?.total ?? p.quoteAmount
   const notes = p.office.notes ?? []
   const parts = moneyParts(p)
   const summary = moneySummary(p)
+  const invoices = (p.office.invoices ?? []).filter((i) => i.status !== 'void' && i.status !== 'deleted')
+  const latest = p.deliverables.filter((d) => isLatest(d, p.deliverables))
+  const inStage = daysSince(p.office.stageChangedAt)
 
   const dates = [
     ...p.schedule.map((s) => ({ label: s.title + (s.location ? ` · ${s.location}` : ''), value: fmtRange(s.start, s.end), past: (s.end ?? s.start) < t, sort: s.start })),
@@ -458,7 +482,41 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
       sort: p.milestones[m.key]!,
     })),
   ].sort((a, b) => a.sort.localeCompare(b.sort))
-  const soonest = dates.findIndex((d) => !d.past)
+  const coming = dates.filter((d) => !d.past).slice(0, 5)
+  const away = (iso: string) => {
+    const n = daysBetween(t, iso.slice(0, 10))
+    return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? `in ${n} days` : `${-n} days ago`
+  }
+
+  // The sign-off trail: each thing the client signs, pays or approves, done or still waiting.
+  type Sign = { key: string; text: string; done?: string; wait?: string; hot?: boolean }
+  const trail: Sign[] = []
+  if (p.quote) trail.push({ key: 'quote', text: 'Quote accepted', done: p.quote.signature ? fmtDate(p.quote.signature.at) : undefined, wait: p.quote.sharedAt || p.quote.lastSentAt ? `Waiting on ${mainName}` : 'Not sent yet' })
+  for (const i of invoices) {
+    const label = i.kind === 'deposit' ? 'Deposit paid' : i.kind === 'final' ? 'Final invoice paid' : `Invoice ${i.number ?? ''} paid`.replace('  ', ' ')
+    trail.push({ key: `inv-${i._key}`, text: label, done: i.status === 'paid' ? (i.syncedAt ? fmtDate(i.syncedAt) : 'Paid') : undefined, wait: i.status === 'draft' ? 'Not sent yet' : `Waiting on ${mainName}${i.status === 'overdue' ? ' · overdue' : ''}`, hot: i.status === 'overdue' })
+  }
+  for (const d of latest.filter((d) => d.status !== 'in-progress')) {
+    const ok = d.status === 'approved'
+    const at = [...(d.feedback ?? [])].reverse().find((f) => f.action === 'approve')?.at
+    trail.push({ key: `cut-${d._key}`, text: `${d.title} · ${versionLabel(d)} approved`, done: ok ? (at ? fmtDate(at) : 'Approved') : undefined, wait: d.status === 'changes-requested' ? 'Notes in · on you' : `Waiting on ${mainName}`, hot: d.status === 'changes-requested' })
+  }
+  const stillOpen = trail.filter((x) => !x.done).length
+
+  // What each side owes right now.
+  const onYou = [
+    ...latest.filter((d) => d.status === 'changes-requested').map((d) => ({ key: `n-${d._key}`, text: `Notes in on ${d.title}`, href: `${base}?tab=review` })),
+    ...invoices.filter((i) => i.status === 'draft').map((i) => ({ key: `d-${i._key}`, text: `Send the ${i.kind} invoice${i.number ? ` ${i.number}` : ''}`, href: `${base}?tab=money` })),
+    ...(p.quote && !p.quote.sharedAt && !p.quote.lastSentAt && !p.quote.signature ? [{ key: 'q', text: 'Send the quote', href: `${base}?tab=documents` }] : []),
+  ]
+  const onThem = [
+    ...latest.filter((d) => d.status === 'awaiting-feedback').map((d) => ({ key: `r-${d._key}`, text: `Review ${d.title}`, sub: d.notifiedAt ? `Sent ${fmtDate(d.notifiedAt)}` : undefined, href: `${base}?tab=review` })),
+    ...invoices.filter((i) => ['sent', 'viewed', 'unpaid', 'overdue', 'partially_paid'].includes(i.status ?? '')).map((i) => ({ key: `p-${i._key}`, text: `Pay the ${i.kind} invoice${i.number ? ` ${i.number}` : ''}`, sub: `${cad(i.outstanding ?? i.amount)}${i.status === 'overdue' ? ' · overdue' : ''}`, href: `${base}?tab=money` })),
+    ...(p.quote && (p.quote.sharedAt || p.quote.lastSentAt) && !p.quote.signature ? [{ key: 'q', text: 'Sign the quote', sub: p.quote.viewedAt ? `Opened ${fmtDate(p.quote.viewedAt)}` : 'Not opened yet', href: `${base}?tab=documents` }] : []),
+    ...((p.office.todos ?? []).filter((x) => !x.done).length ? [{ key: 'todo', text: `${(p.office.todos ?? []).filter((x) => !x.done).length} to-dos open`, sub: 'Either of you can tick them off', href: `${base}?tab=todo` }] : []),
+  ]
+
+  const shoots = p.schedule.filter((s) => s.kind === 'shoot')
 
   // Everything that happened, newest first: your log and what the client did in the portal.
   const entries: LeadLogEntry[] = [
@@ -467,6 +525,10 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((e) => ({ key: e.key, date: day(e.at), time: e.time, text: e.text, source: e.source }))
+
+  const box = (label: string, value: React.ReactNode) => (
+    <div className="ov-box"><dt>{label}</dt><dd>{value}</dd></div>
+  )
 
   return (
     <>
@@ -477,115 +539,147 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
         </section>
       )}
 
-      <div className="sa-two">
-        <section className="sa-card" aria-labelledby="h-dates">
-          <div className="sa-card-head">
-            <h2 id="h-dates" className="sa-h3">Dates</h2>
-            <a className="text-link small" href={studioHref(p._id)} target="_blank" rel="noopener noreferrer">Edit ↗<span className="sr-only"> dates in the editor (opens in a new tab)</span></a>
-          </div>
-          {dates.length ? (
-            <ul className="sa-datechips">
-              {dates.map((d, i) => (
-                <li key={i} className={`sa-chip sa-chip-lg${d.past ? ' is-past' : ''}${i === soonest ? ' is-hot' : ''}`}>
-                  {d.label} · {d.value}{d.past && <span className="sr-only"> (done)</span>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sa-muted small m0">No dates yet</p>
-          )}
-        </section>
+      <div className="ov-split">
+        <div className="ov-main">
+          <StageLeft stage={stage} />
 
-        <section className="sa-card" aria-labelledby="h-paid">
-          <div className="sa-card-head">
-            <h2 id="h-paid" className="sa-h3">Paid</h2>
-            <Link className="text-link small" href={`${base}?tab=money`} scroll={false}>Money<span className="sr-only"> tab</span></Link>
+          <section className="ov-block" aria-labelledby="ov-coming-h">
+            <h2 id="ov-coming-h" className="ov-h">Coming up</h2>
+            {coming.length ? (
+              <ul className="ov-rows">
+                {coming.map((d, i) => (
+                  <li key={i}><span>{d.label}</span><span className={i === 0 ? 'ov-hot' : 'muted'}>{d.value} · {away(d.sort)}</span></li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small muted m0">No dates coming up. Add the shoot day and delivery due in the editor.</p>
+            )}
+          </section>
+
+          <section className="ov-block" aria-labelledby="ov-trail-h">
+            <div className="ov-head">
+              <h2 id="ov-trail-h" className="ov-h">Sign-off trail</h2>
+              {trail.length > 0 && <span className={`small${stillOpen ? ' ov-hot' : ' muted'}`}>{stillOpen ? `${stillOpen} still open` : 'All signed off'}</span>}
+            </div>
+            {trail.length ? (
+              <ul className="ov-rows ov-trail">
+                {trail.map((x) => (
+                  <li key={x.key} className={x.done ? 'is-done' : ''}>
+                    <span><span className="ov-mark" aria-hidden="true">{x.done ? '✓' : '○'}</span>{x.text}</span>
+                    {x.done ? <span className="small muted">{x.done}</span> : <span className={`sa-chip${x.hot ? ' is-hot' : ''}`}>{x.wait}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small muted m0">Nothing to sign, pay or approve yet. The quote, invoices and cuts show here as they go out.</p>
+            )}
+          </section>
+
+          <section className="ov-block" aria-labelledby="ov-people-h">
+            <div className="ov-head">
+              <h2 id="ov-people-h" className="ov-h">People on this project</h2>
+              {contacts.length > 0 && <span className="small muted">The main contact gets the emails first.</span>}
+            </div>
+            {contacts.length || (p.crew ?? []).length ? (
+              <ul className="ov-people">
+                {contacts.map((c, i) => (
+                  <li key={c._key}>
+                    <span>{i === 0 && <span className="sa-chip ov-tag">Main contact</span>}<strong>{c.name}</strong>{c.role && <span className="muted"> · {c.role}</span>}</span>
+                    <span className="small muted">{c.email ? <a className="text-link-plain" href={`mailto:${c.email}`}>{c.email}</a> : 'No email'}{c.getsEmails === false ? ' · no portal emails' : ''}</span>
+                  </li>
+                ))}
+                {(p.crew ?? []).map((c) => (
+                  <li key={c._key}><span><span className="sa-chip ov-tag">Crew</span><strong>{c.name}</strong>{c.role && <span className="muted"> · {c.role}</span>}</span></li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small muted m0">No contacts on this client yet.</p>
+            )}
+          </section>
+
+          <div className="ov-waits">
+            <section className="ov-wait" aria-labelledby="ov-you-h">
+              <div className="ov-head"><h2 id="ov-you-h" className="ov-h ov-h-plain">Waiting on you</h2><span className="ov-count">{onYou.length}</span></div>
+              {onYou.length ? (
+                <ul className="ov-wait-list">{onYou.map((x) => <li key={x.key}><Link className="text-link-plain" href={x.href} scroll={false}>{x.text} <span aria-hidden="true">→</span></Link></li>)}</ul>
+              ) : <p className="small muted m0">You’re clear. Nothing on your plate here.</p>}
+            </section>
+            <section className="ov-wait" aria-labelledby="ov-them-h">
+              <div className="ov-head"><h2 id="ov-them-h" className="ov-h ov-h-plain">Waiting on them</h2><span className="ov-count">{onThem.length}</span></div>
+              {onThem.length ? (
+                <ul className="ov-wait-list">{onThem.map((x) => <li key={x.key}><Link className="text-link-plain" href={x.href} scroll={false}>{x.text} <span aria-hidden="true">→</span></Link>{x.sub && <span className="small muted"> · {x.sub}</span>}</li>)}</ul>
+              ) : <p className="small muted m0">Nothing out with them.</p>}
+            </section>
           </div>
-          {p.projectType === 'retainer' ? (
-            <p className="sa-muted small m0">{p.retainer?.monthlyFee ? `${cad(p.retainer.monthlyFee)} a month` : 'Monthly fee not set'}</p>
-          ) : parts ? (
-            <>
-              <SplitBar parts={parts} legend={false} />
-              <p className="sa-muted small m0">{cad(parts[0].value)} of {cad(total!)}</p>
-            </>
-          ) : (
-            <p className="sa-muted small m0">{summary ?? 'No quote total yet'}</p>
+        </div>
+
+        <aside className="ov-side" aria-label="Details">
+          <section className="ov-block" aria-labelledby="ov-details-h">
+            <div className="ov-head">
+              <h2 id="ov-details-h" className="ov-h">Details</h2>
+              <a className="text-link small" href={studioHref(p._id)} target="_blank" rel="noopener noreferrer">Edit ↗<span className="sr-only"> details in the editor (opens in a new tab)</span></a>
+            </div>
+            <dl className="ov-grid">
+              {box('Client', p.client._id ? <Link className="text-link-plain" href={`/admin/clients/${p.client._id}`}>{p.client.organizationName} ›</Link> : p.client.organizationName)}
+              {p.projectType === 'retainer'
+                ? box('Monthly fee', p.retainer?.monthlyFee ? cad(p.retainer.monthlyFee) : 'Not set')
+                : box('Value', total ? cad(total) : <span className="muted">No quote total yet</span>)}
+              {box('Type', PROJECT_TYPES.find((x) => x.value === p.projectType)?.title ?? 'Not set')}
+              {box('Billing contact', p.client.billingEmail ?? main?.email ?? <span className="muted">None yet</span>)}
+              {box('Started', p.startDate ? fmtDate(p.startDate) : <span className="muted">No start date</span>)}
+              {box(`In ${stage}`, inStage == null ? 'Not recorded' : `${inStage} day${inStage === 1 ? '' : 's'}`)}
+              {box('Region', REGIONS.find((r) => r.value === p.region)?.title ?? 'Not set')}
+              {box('Last contact', lastContact ? `${day(lastContact.at)}` : 'None logged')}
+            </dl>
+            <div className="ov-paid">
+              <span className="small">Paid</span>
+              {p.projectType === 'retainer' ? (
+                <span className="small muted">{p.retainer?.monthlyFee ? `${cad(p.retainer.monthlyFee)} a month` : 'Monthly fee not set'}</span>
+              ) : parts ? (
+                <><SplitBar parts={parts} legend={false} /><span className="small muted">{cad(parts[0].value)} of {cad(total!)} · <Link className="text-link" href={`${base}?tab=money`} scroll={false}>Money</Link></span></>
+              ) : (
+                <span className="small muted">{summary ?? 'No quote total yet'}</span>
+              )}
+            </div>
+            <CameInField projectId={p._id} value={p.office.lead?.cameIn} />
+          </section>
+
+          <section className="ov-block" aria-labelledby="ov-dates-h">
+            <h2 id="ov-dates-h" className="ov-h">Dates and notes</h2>
+            <dl className="ov-grid">
+              {box('Shoot date', shoots.length ? shoots.map((s) => fmtRange(s.start, s.end)).join(', ') : <span className="muted">Not set</span>)}
+              {box('Delivery due', p.milestones.deliveryDue ? fmtDate(p.milestones.deliveryDue) : <span className="muted">Not set</span>)}
+            </dl>
+            <div className="row-wrap">
+              <SyncButton projectId={p._id} />
+              {p.office.ticktickProjectId && (
+                <a className="text-link small" href={`https://ticktick.com/webapp/#p/${p.office.ticktickProjectId}/tasks`} target="_blank" rel="noopener noreferrer">
+                  TickTick · {(p.office.tasks ?? []).length} tasks<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              )}
+              <HelpTip label="About dates and syncing">Dates are set in the editor. Changing one moves its calendar event and TickTick tasks within 10 minutes.</HelpTip>
+            </div>
+            <NoteForm projectId={p._id} />
+            {notes.length > 0 && (
+              <ul className="a-feed ld-feed">
+                {notes.map((n) => (
+                  <li key={n._key}>
+                    <span className="a-note">{n.text}</span>
+                    <span className="muted small ld-when">{day(n.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {p.driveFolderId && (
+            <p className="small m0"><a className="text-link" href={`https://drive.google.com/drive/folders/${p.driveFolderId}`} target="_blank" rel="noopener noreferrer">Drive folder ↗<span className="sr-only"> (opens in a new tab)</span></a></p>
           )}
-        </section>
+        </aside>
       </div>
 
-      <PhoneFold id="details" folded className="sa-fold sa-details" summary={<span className="sa-fold-link">Details, people and activity</span>}>
-        <div className="a-split ld-pair-split">
-          <div className="stack a-col">
-            <section className="p-card" aria-labelledby="h-details">
-              <h2 id="h-details" className="a-h2">Details</h2>
-              <dl className="key-dates">
-                <div><dt>Client</dt><dd>{p.client._id ? <Link className="text-link-plain" href={`/admin/clients/${p.client._id}`}>{p.client.organizationName}</Link> : p.client.organizationName}</dd></div>
-                {p.projectType === 'retainer' ? (
-                  <div><dt>Monthly fee</dt><dd>{p.retainer?.monthlyFee ? cad(p.retainer.monthlyFee) : 'Not set'}</dd></div>
-                ) : (
-                  <div><dt>Value</dt><dd>{total ? `${cad(total)}${p.quote?.signature ? ' · signed quote' : ' · quote total'}` : 'No quote total yet'}</dd></div>
-                )}
-                <div><dt>Type</dt><dd>{PROJECT_TYPES.find((x) => x.value === p.projectType)?.title ?? 'Not set'}</dd></div>
-                <div><dt>Region</dt><dd>{REGIONS.find((r) => r.value === p.region)?.title ?? 'Not set'}</dd></div>
-                <div><dt>Main contact</dt><dd>{main ? (main.email ? <a className="text-link-plain" href={`mailto:${main.email}`}>{main.name}</a> : main.name) : 'None yet'}</dd></div>
-                <div><dt>Started</dt><dd>{p.startDate ? fmtDate(p.startDate) : 'No start date'}</dd></div>
-              </dl>
-              <CameInField projectId={p._id} value={p.office.lead?.cameIn} />
-              <dl className="key-dates">
-                <div><dt>In {stage} since</dt><dd>{day(p.office.stageChangedAt) || 'Not recorded'}</dd></div>
-                <div><dt>Last contact</dt><dd>{lastContact ? `${activityText(lastContact.text)}, ${day(lastContact.at)}` : log[0] ? `None logged. Latest: ${activityText(log[0].text)}, ${day(log[0].at)}` : 'None logged'}</dd></div>
-                <div><dt>Deliverables</dt><dd>{p.deliverables.length ? <Link className="text-link-plain" href={`${base}?tab=portal`}>{p.deliverables.length} · {p.deliverables.filter((d) => d.status !== 'approved').length} still open</Link> : 'None yet'}</dd></div>
-              </dl>
-              {(contacts.length > 1 || (p.crew ?? []).length > 0) && (
-                <>
-                  <span className="a-round-label">People</span>
-                  <dl className="key-dates">
-                    {contacts.map((c) => (
-                      <div key={c._key}>
-                        <dt>{c.email ? <a className="text-link-plain" href={`mailto:${c.email}`}>{c.name}</a> : c.name}</dt>
-                        <dd className="muted">{c.role || p.client.organizationName}</dd>
-                      </div>
-                    ))}
-                    {(p.crew ?? []).map((c) => (
-                      <div key={c._key}>
-                        <dt>{c.name}</dt>
-                        <dd className="muted">{c.role}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-              <div className="row-wrap">
-                <SyncButton projectId={p._id} />
-                {p.office.ticktickProjectId && (
-                  <a className="text-link small" href={`https://ticktick.com/webapp/#p/${p.office.ticktickProjectId}/tasks`} target="_blank" rel="noopener noreferrer">
-                    TickTick · {(p.office.tasks ?? []).length} tasks<span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                )}
-                <HelpTip label="About dates and syncing">Changing a date moves its calendar event and TickTick tasks within 10 minutes.</HelpTip>
-              </div>
-            </section>
-
-            <section className="p-card" aria-labelledby="h-notes">
-              <h2 id="h-notes" className="a-h2">Notes</h2>
-              <NoteForm projectId={p._id} />
-              {notes.length > 0 && (
-                <ul className="a-feed ld-feed">
-                  {notes.map((n) => (
-                    <li key={n._key}>
-                      <span className="a-note">{n.text}</span>
-                      <span className="muted small ld-when">{day(n.at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-          <aside className="stack a-col a-aside ld-aside" aria-label="Activity">
-            <LeadActivity projectId={p._id} today={t} entries={entries} />
-          </aside>
-        </div>
+      <PhoneFold id="details" folded className="sa-fold sa-details" summary={<span className="sa-fold-link">Activity</span>}>
+        <LeadActivity projectId={p._id} today={t} entries={entries} />
       </PhoneFold>
     </>
   )

@@ -154,8 +154,19 @@
 
 /* Cuts: poster-frame cards with a status dot. */
 .admin .sa-cuts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
-.admin .sa-cuts-detail { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.admin .sa-cuts-detail .sa-poster { aspect-ratio: 16 / 7; }
+/* Review tab: one row per cut, its newest version up top, the poster on the left. */
+.admin .sa-cuts-detail { grid-template-columns: 1fr; gap: 10px; }
+.admin .sa-cuts-detail .sa-cut { border-radius: 14px; }
+.admin .sa-cuts-detail .sa-cut-main { flex-direction: row; align-items: stretch; }
+.admin .sa-cuts-detail .sa-poster { flex: 0 0 168px; aspect-ratio: 16 / 9; }
+.admin .sa-cuts-detail .sa-cut-foot { flex: 1; min-width: 0; }
+.admin .sa-cuts-detail .sa-cut-foot strong { white-space: normal; }
+.admin .sa-cuts-detail .sa-cut-meta, .admin .sa-cuts-detail .sa-older { padding: 0 14px 10px 182px; }
+.admin .sa-cuts-detail .sa-cut-main:focus-visible { border-radius: 14px; }
+@media (max-width: 640px) {
+  .admin .sa-cuts-detail .sa-poster { flex-basis: 110px; }
+  .admin .sa-cuts-detail .sa-cut-meta, .admin .sa-cuts-detail .sa-older { padding-left: 14px; }
+}
 .admin .sa-cut { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--a-hairline); border-radius: 20px; background: var(--a-card); overflow: hidden; }
 .admin .sa-cut-main { display: flex; flex-direction: column; color: var(--a-text); text-decoration: none; }
 .admin .sa-cut-main:hover strong { text-decoration: underline; text-decoration-color: var(--a-accent); text-underline-offset: 3px; }
@@ -298,3 +309,38 @@
 @media (max-width: 760px) {
   .admin .cs-row-5 { grid-template-columns: 1fr 1fr; }
 }
+
+/* ── Overview, Boda-style: work on the left, details on the right ── */
+.admin .ov-split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: var(--space-6); align-items: start; }
+@media (max-width: 980px) { .admin .ov-split { grid-template-columns: 1fr; } }
+.admin .ov-main, .admin .ov-side { display: flex; flex-direction: column; gap: var(--space-5, 24px); min-width: 0; }
+.admin .ov-block { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-5, 24px); border-bottom: 1px solid var(--a-hairline); }
+.admin .ov-side .ov-block:last-of-type { border-bottom: 0; }
+.admin .ov-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.admin .ov-h { margin: 0; font-size: var(--a-fs-label); line-height: 1.35; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--a-accent); }
+.admin .ov-h-plain { color: var(--a-text); }
+.admin .ov-hot { color: var(--a-accent); font-weight: 600; }
+.admin .ov-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.admin .ov-rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--a-hairline); }
+.admin .ov-rows > li:last-child { border-bottom: 0; }
+.admin .ov-trail > li.is-done { color: var(--a-muted); }
+.admin .ov-trail > li:not(.is-done) > span:first-child { font-weight: 600; }
+.admin .ov-mark { display: inline-block; width: 1.4em; color: var(--a-accent); }
+.admin .ov-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.admin .ov-people > li { display: flex; flex-direction: column; gap: 2px; }
+.admin .ov-tag { margin-right: var(--space-2); font-size: var(--a-fs-label); text-transform: uppercase; letter-spacing: .06em; }
+.admin .ov-waits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.admin .ov-wait { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--a-hairline); border-radius: var(--a-radius); background: var(--a-card); }
+.admin .ov-count { font-size: 1.5rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--a-muted); }
+.admin .ov-wait-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.admin .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.admin .ov-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.admin .ov-box dt { font-size: var(--a-fs-sm); color: var(--a-muted); }
+.admin .ov-box dd { margin: 0; padding: 10px 12px; border: 1px solid var(--a-hairline); border-radius: 8px; background: var(--a-card); overflow-wrap: anywhere; }
+.admin .ov-paid { display: flex; flex-direction: column; gap: 6px; }
+
+/* Review tab: older versions folded under the newest */
+.admin .sa-older { margin-top: 0; }
+.admin .sa-older > summary { cursor: pointer; color: var(--a-muted); }
+.admin .sa-older ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.admin .sa-older li { display: flex; align-items: center; gap: 6px; font-size: var(--a-fs-sm); }

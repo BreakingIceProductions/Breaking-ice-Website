@@ -115,6 +115,21 @@ export function StageStrip({ stages, current }: { stages: (Stage & { when?: stri
   )
 }
 
+/** The Overview's "Left in <stage>" block: a heading with how many steps are done, then the steps to tick. */
+export function StageLeft({ stage }: { stage: string }) {
+  const { checks, isDone } = useProgress()
+  const done = checks.filter(isDone).length
+  return (
+    <section className="ov-block" aria-labelledby="ov-left-h">
+      <div className="ov-head">
+        <h2 id="ov-left-h" className="ov-h">Left in {stage}</h2>
+        {checks.length > 0 && <span className="small muted">{done} of {checks.length} done</span>}
+      </div>
+      <StageChecklist />
+    </section>
+  )
+}
+
 /** "Left in <stage>": the stage's steps, ticked off here or on the board. */
 export function StageChecklist() {
   const { checks, isDone, tick } = useProgress()
