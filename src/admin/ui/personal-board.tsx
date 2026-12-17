@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { PersonalTodo } from '../types'
 import { InlineError, saveFailed } from './confirm'
 
@@ -54,6 +54,10 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
     return true
   }
   const tick = (t: PersonalTodo, v: boolean) => send({ op: 'tick', key: t._key, done: v }, list.map((x) => (x._key === t._key ? { ...x, done: v, doneAt: new Date().toISOString() } : x)))
+  const redate = (t: PersonalTodo, d: string) => {
+    if ((t.due ?? '') === d) return
+    send({ op: 'edit', key: t._key, text: t.text, due: d || null }, list.map((x) => (x._key === t._key ? (d ? { ...x, due: d } : (({ due: _d, ...rest }) => rest)(x)) : x)))
+  }
   const remove = (t: PersonalTodo) => send({ op: 'remove', key: t._key }, list.filter((x) => x._key !== t._key))
 
   const row = (t: PersonalTodo) => {
@@ -63,7 +67,16 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
         <input type="checkbox" className="ptd-check" aria-label={`${t.done ? 'Not done' : 'Done'}: ${t.text}`} checked={Boolean(t.done)} disabled={readOnly || busy} onChange={(e) => tick(t, e.target.checked)} />
         <span className="ptd-text">{t.text}</span>
         {t.list && view === 'date' && <span className="ptd-list" style={{ ['--ptd-c' as string]: colorFor(t.list, lists) }}>{t.list}</span>}
-        {t.due && !t.done && <span className="ptd-due">{b === 'late' ? `${Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000))}d late` : t.due === today ? 'Today' : when(t.due)}</span>}
+        {!t.done && (
+          <DueChip
+            due={t.due}
+            label={!t.due ? '' : b === 'late' ? `${Math.max(1, Math.round((Date.parse(today) - Date.parse(t.due)) / 86_400_000))}d late` : t.due === today ? 'Today' : when(t.due)}
+            late={b === 'late'}
+            today={today}
+            disabled={readOnly || busy}
+            onPick={(d) => redate(t, d)}
+          />
+        )}
         {!readOnly && <button type="button" className="ptd-del" disabled={busy} onClick={() => remove(t)} aria-label={`Delete ${t.text}`} title="Delete">×</button>}
       </li>
     )
@@ -127,5 +140,37 @@ export function PersonalBoard({ initial, readOnly }: { initial: PersonalTodo[]; 
         </details>
       )}
     </section>
+  )
+}
+
+/** The date on a row is a button: press it to pick a new date (or clear it in the picker). Undated rows show "+ Date" on hover. */
+function DueChip({ due, label, late, today, disabled, onPick }: { due?: string; label: string; late?: boolean; today: string; disabled?: boolean; onPick: (d: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [menu, setMenu] = useState(false)
+  const open = () => {
+    const el = ref.current
+    if (!el) return
+    try { el.showPicker() } catch { el.focus(); el.click() }
+  }
+  const plus = (n: number) => dayKey(new Date(Date.parse(today + 'T12:00:00') + n * 86_400_000))
+  const quick: [string, string][] = [['Today', today], ['Tomorrow', plus(1)], ['In 3 days', plus(3)], ['Next week', plus(7)]]
+  return (
+    <span className={`ptd-due-wrap${due ? '' : ' is-empty'}`}>
+      <button type="button" className="ptd-due" disabled={disabled} onClick={open} title={due ? 'Change the date' : 'Add a date'} aria-label={due ? `Date ${label}. Change it` : 'Add a date'}>
+        {due ? label : '+ Date'}
+      </button>
+      {late && (
+        <button type="button" className="ptd-renew" disabled={disabled} onClick={() => setMenu((m) => !m)} aria-expanded={menu} title="Set a new deadline" aria-label="Set a new deadline">↻</button>
+      )}
+      {menu && (
+        <span className="ptd-renew-menu" role="menu" onMouseLeave={() => setMenu(false)}>
+          {quick.map(([l, d]) => (
+            <button key={l} type="button" role="menuitem" onClick={() => { setMenu(false); onPick(d) }}>{l}</button>
+          ))}
+          <button type="button" role="menuitem" onClick={() => { setMenu(false); open() }}>Pick a date…</button>
+        </span>
+      )}
+      <input ref={ref} type="date" tabIndex={-1} aria-hidden="true" className="ptd-due-input" value={due ?? ''} onChange={(e) => onPick(e.target.value)} />
+    </span>
   )
 }

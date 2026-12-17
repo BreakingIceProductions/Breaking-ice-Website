@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       break
     case 'edit':
       if (!text) return json({ ok: false, error: 'empty' }, 400)
-      list = list.map((t) => (t._key === key ? { ...t, text, ...(personal && 'due' in body ? { due } : {}) } : t))
+      list = list.map((t) => (t._key === key ? { ...t, text, ...(personal && 'due' in body ? { due } : {}) } : t)).map((t) => (t.due === undefined && 'due' in t ? (({ due: _d, ...rest }) => rest)(t) : t))
       break
     case 'tick':
       list = list.map((t) => (t._key === key ? (body.done ? { ...t, done: true, doneAt: at, doneBy: 'Breaking Ice' } : (({ done: _d, doneAt: _a, doneBy: _b, ...rest }) => rest)(t)) : t))

@@ -430,7 +430,13 @@
 .admin .ptd-text { min-width: 0; line-height: 1.35; }
 .admin .ptd-list { display: inline-flex; align-items: center; gap: 5px; font-size: var(--a-fs-xs); color: var(--a-muted); white-space: nowrap; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
 .admin .ptd-list::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ptd-c); }
-.admin .ptd-due { font-size: var(--a-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--a-muted); white-space: nowrap; }
+.admin .ptd-due-wrap { position: relative; display: inline-flex; }
+.admin .ptd-due { font: inherit; font-size: var(--a-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--a-muted); white-space: nowrap; background: none; border: 1px solid transparent; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.admin .ptd-due:hover:not(:disabled), .admin .ptd-due:focus-visible { border-color: var(--a-line); background: var(--a-tint, rgb(0 0 0 / .04)); }
+.admin .ptd-due-input { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.admin .ptd-due-wrap.is-empty .ptd-due { opacity: 0; }
+.admin .ptd-row:hover .ptd-due-wrap.is-empty .ptd-due, .admin .ptd-due-wrap.is-empty .ptd-due:focus-visible { opacity: 1; }
+@media (hover: none) { .admin .ptd-due-wrap.is-empty .ptd-due { opacity: .7; } }
 .admin .ptd-row.is-late .ptd-due { color: var(--a-bad); }
 .admin .ptd-row.is-week .ptd-due { color: var(--a-accent-text); }
 .admin .ptd-del { width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--a-faint); font-size: 1.1rem; line-height: 1; cursor: pointer; opacity: 0; }
@@ -452,3 +458,9 @@
 .admin .bd-stepsum .gx-seg { flex: 0 1 96px; }
 .admin .bd-stepsum-text { font-size: var(--a-fs-xs); color: var(--a-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .admin .gx-seg > .is-done { background: var(--a-good); }
+
+.admin .ptd-renew { font: inherit; font-size: 14px; line-height: 1; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--a-bad); background: var(--a-bad-tint); color: var(--a-bad); cursor: pointer; margin-left: 4px; }
+.admin .ptd-renew:hover:not(:disabled) { background: var(--a-bad); color: #fff; }
+.admin .ptd-renew-menu { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); display: grid; min-width: 140px; padding: 4px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-card); box-shadow: 0 10px 24px rgb(0 0 0 / .14); }
+.admin .ptd-renew-menu button { font: inherit; font-size: var(--a-fs-sm, 14px); text-align: left; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.admin .ptd-renew-menu button:hover { background: var(--a-good-tint); }
