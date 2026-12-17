@@ -9,7 +9,7 @@ import { requireAccess } from '@/portal/current'
 import { byStart, CLIENT_STAGES, clientStage, projectThumb, today, versionPath } from '@/portal/library'
 import { notificationsFor } from '@/portal/notifications'
 import { PaymentList } from '@/portal/payment-list'
-import { ClientLibrary } from '@/portal/portal-library'
+import { ClientFiles } from '@/portal/portal-home-files'
 import { QuoteList } from '@/portal/quote-list'
 import type { ClientProject } from '@/portal/types'
 import { EmptyMark } from '@/portal/ui'
@@ -164,7 +164,7 @@ export default async function Home({ searchParams }: Props) {
         <section id="work" aria-labelledby="work-h" className="p-work p-anchor">
           <h2 id="work-h" className="h3">Your work</h2>
           <Suspense>
-            <ClientLibrary projects={forBrowser} demo={Boolean(session.demo)} uploaderName={me?.name ?? ''} viewOnly={Boolean(session.preview)} />
+            <ClientFiles projects={forBrowser} demo={Boolean(session.demo)} uploaderName={me?.name ?? ''} viewOnly={Boolean(session.preview)} />
           </Suspense>
         </section>
       )}
