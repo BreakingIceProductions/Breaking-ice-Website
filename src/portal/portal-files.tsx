@@ -15,10 +15,10 @@ import { Uploader } from './uploader'
  * A cut opens in the review room under the files; a document opens in the viewer, with
  * Approve and Ask for changes while it waits for them. Clients can still send us files.
  */
-export function PortalFiles({ project, demo, uploaderName, viewOnly = false }: { project: ClientProject; demo: boolean; uploaderName: string; viewOnly?: boolean }) {
+export function PortalFiles({ project, demo, uploaderName, viewOnly = false, path }: { project: ClientProject; demo: boolean; uploaderName: string; viewOnly?: boolean; path?: string[] }) {
   const params = useSearchParams()
-  // Old addresses (?at=videos/…) and folder links (?at=cf_…) open that folder.
-  const at = (params.get('at') ?? '').split('/').filter(Boolean).map(decodeURIComponent)
+  // Old addresses (?at=videos/…) and folder links (?at=cf_…) open that folder. The portal home passes its own path.
+  const at = path ?? (params.get('at') ?? '').split('/').filter(Boolean).map(decodeURIComponent)
   const startAt = at[0] || null
   const all = project.deliverables ?? []
   // Email links name a version (?at=videos/<title>/<key>): it opens straight away, in the room or the viewer.
