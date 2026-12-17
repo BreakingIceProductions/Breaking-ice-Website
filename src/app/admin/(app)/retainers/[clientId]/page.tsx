@@ -15,6 +15,7 @@ import { RetainerRecap } from '@/admin/ui/retainer-recap'
 import { RetainerSettingsForm } from '@/admin/ui/retainer-settings'
 import { buildMonthView, getRetainerClient, getRetainerMonth, isMonthKey, monthKey, monthLabel, monthsFor, shiftMonth } from '@/retainer/data'
 import { recapRecipients } from '@/retainer/recap'
+import { publerWorkspaces } from '@/retainer/publer'
 import type { Network, PublerPiece } from '@/retainer/types'
 
 type Props = { params: Promise<{ clientId: string }>; searchParams: Promise<{ month?: string }> }
@@ -88,7 +89,7 @@ export default async function RetainerClientPage({ params, searchParams }: Props
   const recapMonth = month < now ? month : shiftMonth(now, -1)
   // No recap for months before the retainer began (or after it ended).
   const recapBefore = Boolean(c.retainer.startMonth && recapMonth < c.retainer.startMonth) || Boolean(c.retainer.endMonth && recapMonth > c.retainer.endMonth)
-  const [view, recapDoc] = await Promise.all([buildMonthView(c, month), getRetainerMonth(c._id, recapMonth)])
+  const [view, recapDoc, workspaces] = await Promise.all([buildMonthView(c, month), getRetainerMonth(c._id, recapMonth), publerWorkspaces()])
   const to = recapRecipients(c).map((x) => x.email)
   const shownMonths = months.includes(month) ? months : [month, ...months]
   const accentStyle = c.retainer.accent ? ({ '--rt-accent': c.retainer.accent } as React.CSSProperties) : undefined
@@ -180,7 +181,7 @@ export default async function RetainerClientPage({ params, searchParams }: Props
 
       <details className="p-card ap-details">
         <summary id="h-settings" className="a-h2">Retainer settings</summary>
-        <RetainerSettingsForm clientId={c._id} settings={c.retainer} readOnly={readOnly} />
+        <RetainerSettingsForm clientId={c._id} settings={c.retainer} readOnly={readOnly} workspaces={workspaces} />
       </details>
     </div>
   )
