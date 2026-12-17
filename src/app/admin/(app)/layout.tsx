@@ -46,6 +46,7 @@ export default async function AdminApp({ children }: { children: React.ReactNode
     { group: 'Go to', label: 'Today', href: '/admin' },
     { group: 'Go to', label: 'Calendar', sub: 'Google, iCloud and project dates', href: '/admin/calendar' },
     { group: 'Go to', label: 'Pipeline', sub: 'Leads and projects on one board', href: '/admin/pipeline' },
+    { group: 'Go to', label: 'To-do', sub: 'Personal and client to-dos', href: '/admin/todos' },
     { group: 'Go to', label: 'Retainers', sub: 'Each retainer client’s month', href: '/admin/retainers' },
     { group: 'Go to', label: 'Emails', sub: 'Client conversations from Gmail', href: '/admin/emails' },
     { group: 'Go to', label: 'Clients', sub: 'Each client’s projects, files and portal status', href: '/admin/clients' },

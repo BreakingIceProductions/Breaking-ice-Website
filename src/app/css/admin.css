@@ -34,6 +34,10 @@
   /* The one accent: marks, and the text version for words */
   --a-accent: #c9773f;
   --a-accent-text: #a35a2a;
+  --a-good: #2f8a4e;
+  --a-bad: #c23a32;
+  --a-good-tint: rgb(47 138 78 / .12);
+  --a-bad-tint: rgb(194 58 50 / .12);
   --a-accent-alt: #7d4420;
   /* Quiet fills: bar tracks, hover, the second series */
   --a-track: rgb(24 32 47 / .1);
@@ -86,6 +90,10 @@
   --a-hairline: rgb(250 247 242 / .16);
   --a-hairline-strong: rgb(250 247 242 / .32);
   --a-accent-text: #e2a273;
+  --a-good: #5cc47e;
+  --a-bad: #ef6b62;
+  --a-good-tint: rgb(92 196 126 / .16);
+  --a-bad-tint: rgb(239 107 98 / .16);
   --a-accent-alt: #f0c4a0;
   --a-track: rgb(250 247 242 / .12);
   --a-tint: rgb(250 247 242 / .06);

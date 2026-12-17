@@ -28,6 +28,7 @@ const ICONS: Record<string, React.ReactNode> = {
   finder: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></>,
   // Two books standing and one leaning.
   library: <><path d="M4 4h3.5v16H4zM10 4h3.5v16H10z" /><path d="m15.6 5.2 3.1-.8 3.8 14.6-3.1.8z" /></>,
+  todo: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 10 2 2 4-4M7 16h10" /></>,
   studio: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" /></>,
 }
 
@@ -113,6 +114,7 @@ export function AdminNav({ needs: initial = 0, id = 'a-nav' }: { needs?: number;
         // Leads and projects on one board (Sales, then Production), with List and Retainers views. Lead, quote and project pages count as part of it.
         { href: '/admin/pipeline', label: 'Pipeline', icon: 'projects', on: at('/admin/pipeline', '/admin/leads', '/admin/proposals', '/admin/projects', '/admin/retainers') },
         // Clients and People are one item (the "Clients | People" pill); each client card carries its portal status.
+        { href: '/admin/todos', label: 'To-do', icon: 'todo', on: at('/admin/todos') },
         { href: '/admin/clients', label: 'Clients', icon: 'finder', on: at('/admin/clients', '/admin/contacts', '/admin/portals') },
       ],
     },

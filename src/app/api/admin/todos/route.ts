@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { adminFromRequest } from '@/admin/auth'
-import { getProject, setOffice } from '@/admin/data'
-import type { Todo } from '@/admin/types'
+import { getPersonalTodos, getProject, setOffice, setPersonalTodos } from '@/admin/data'
+import type { PersonalTodo, Todo } from '@/admin/types'
 import { json } from '@/portal/http'
 
 export const runtime = 'nodejs'
@@ -14,23 +14,26 @@ export async function POST(req: Request) {
   const admin = await adminFromRequest(req)
   if (!admin) return json({ ok: false, error: 'signed-out' }, 401)
   const body = await req.json().catch(() => ({}))
-  const p = await getProject(String(body.projectId ?? ''))
-  if (!p) return json({ ok: false, error: 'not-found' }, 404)
+  const personal = body.personal === true
+  const p = personal ? null : await getProject(String(body.projectId ?? ''))
+  if (!personal && !p) return json({ ok: false, error: 'not-found' }, 404)
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due ?? '')) ? String(body.due) : undefined
+  const listName = String(body.list ?? '').trim().slice(0, 60) || undefined
   const text = String(body.text ?? '').trim().slice(0, 300)
   const key = String(body.key ?? '')
-  let list: Todo[] = [...(p.office.todos ?? [])]
+  let list: PersonalTodo[] = personal ? await getPersonalTodos() : [...((p?.office.todos ?? []) as Todo[])]
   const at = new Date().toISOString()
   switch (body.op) {
     case 'add':
       if (!text) return json({ ok: false, error: 'empty' }, 400)
-      list.push({ _key: randomBytes(6).toString('hex'), text, at })
+      list.push({ _key: randomBytes(6).toString('hex'), text, at, ...(personal && due ? { due } : {}), ...(personal && listName ? { list: listName } : {}) })
       break
     case 'edit':
       if (!text) return json({ ok: false, error: 'empty' }, 400)
-      list = list.map((t) => (t._key === key ? { ...t, text } : t))
+      list = list.map((t) => (t._key === key ? { ...t, text, ...(personal && 'due' in body ? { due } : {}) } : t))
       break
     case 'tick':
-      list = list.map((t) => (t._key === key ? (body.done ? { ...t, done: true, doneAt: at, doneBy: 'Breaking Ice' } : { _key: t._key, text: t.text, at: t.at }) : t))
+      list = list.map((t) => (t._key === key ? (body.done ? { ...t, done: true, doneAt: at, doneBy: 'Breaking Ice' } : (({ done: _d, doneAt: _a, doneBy: _b, ...rest }) => rest)(t)) : t))
       break
     case 'remove':
       list = list.filter((t) => t._key !== key)
@@ -38,6 +41,7 @@ export async function POST(req: Request) {
     default:
       return json({ ok: false, error: 'op' }, 400)
   }
-  await setOffice(p._id, { todos: list })
+  if (personal) await setPersonalTodos(list)
+  else await setOffice(p!._id, { todos: list as Todo[] })
   return json({ ok: true, todos: list })
 }

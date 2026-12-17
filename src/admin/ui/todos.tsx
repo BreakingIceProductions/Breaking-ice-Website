@@ -1,14 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import type { Todo } from '../types'
+import type { PersonalTodo, Todo } from '../types'
 import { InlineError, saveFailed } from './confirm'
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : '')
 
 /** The project's to-do list on the To-do tab. The client sees the same list on their project page; you both tick items off. */
-export function Todos({ projectId, initial, readOnly }: { projectId: string; initial: Todo[]; readOnly?: boolean }) {
-  const [list, setList] = useState(initial)
+const today = () => new Date().toLocaleDateString('en-CA')
+
+export function Todos({ projectId, initial, readOnly, personal, title = 'To-dos', intro, headingId = 'h-todos', compact }: { projectId?: string; initial: PersonalTodo[]; readOnly?: boolean; /** The To-do page's Personal list: never shown to a client, and has due dates. */ personal?: boolean; title?: React.ReactNode; intro?: React.ReactNode; headingId?: string; compact?: boolean }) {
+  const [list, setList] = useState<PersonalTodo[]>(initial)
+  const [due, setDue] = useState('')
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<{ key: string; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -19,7 +22,7 @@ export function Todos({ projectId, initial, readOnly }: { projectId: string; ini
     if (optimistic) setList(optimistic)
     setBusy(true)
     setError('')
-    const r = await fetch('/api/admin/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, ...body }) }).catch(() => null)
+    const r = await fetch('/api/admin/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(personal ? { personal: true, ...body } : { projectId, ...body }) }).catch(() => null)
     setBusy(false)
     const data = r?.ok ? await r.json().catch(() => null) : null
     if (!data?.ok) {
@@ -35,19 +38,21 @@ export function Todos({ projectId, initial, readOnly }: { projectId: string; ini
     e.preventDefault()
     const t = text.trim()
     if (!t) return
-    if (await send({ op: 'add', text: t }, [...list, { _key: `new-${Date.now()}`, text: t }])) setText('')
+    if (await send({ op: 'add', text: t, due }, [...list, { _key: `new-${Date.now()}`, text: t, due: due || undefined }])) { setText(''); setDue('') }
   }
 
-  const open = list.filter((t) => !t.done)
+  const byDue = (a: PersonalTodo, b: PersonalTodo) => (a.due ?? '9999').localeCompare(b.due ?? '9999')
+  const open = list.filter((t) => !t.done).sort(personal ? byDue : () => 0)
+  const now = today()
   const done = list.filter((t) => t.done)
 
   return (
-    <section className="p-card pj-narrow" aria-labelledby="h-todos">
+    <section className={`p-card${compact ? '' : ' pj-narrow'}`} aria-labelledby={headingId}>
       <div className="a-card-head">
-        <h2 id="h-todos" className="a-h2">To-dos</h2>
+        <h2 id={headingId} className="a-h2">{title}</h2>
         {list.length > 0 && <span className="sa-chip">{done.length} of {list.length} done</span>}
       </div>
-      <p className="small muted m0">Your client sees these on their project page. You add, edit and delete; you both tick them off.</p>
+      {intro !== undefined ? intro : <p className="small muted m0">Your client sees these on their project page. You add, edit and delete; you both tick them off.</p>}
       {error && <InlineError>{error}</InlineError>}
       {!list.length && <p className="small muted">No to-dos yet. Add the first one below.</p>}
       <ul className="tdo-list">
@@ -67,6 +72,12 @@ export function Todos({ projectId, initial, readOnly }: { projectId: string; ini
                     onChange={(e) => send({ op: 'tick', key: t._key, done: e.target.checked }, list.map((x) => (x._key === t._key ? { ...x, done: e.target.checked, doneAt: new Date().toISOString(), doneBy: 'Breaking Ice' } : x)))} />
                   <span>{t.text}</span>
                 </label>
+                {(t.due || t.list) && !t.done && (
+                  <span className="tdo-meta small">
+                    {t.list && <span className="sa-chip">{t.list}</span>}
+                    {t.due && <span className={`tdo-due${t.due < now ? ' is-late' : t.due === now ? ' is-today' : ''}`}>{t.due < now ? 'Overdue · ' : t.due === now ? 'Today · ' : ''}{when(`${t.due}T12:00:00`)}</span>}
+                  </span>
+                )}
                 {t.done && t.doneBy && <span className="small muted tdo-by">{t.doneBy}{t.doneAt ? ` · ${when(t.doneAt)}` : ''}</span>}
                 {!readOnly && (
                   <span className="tdo-actions">
@@ -81,8 +92,9 @@ export function Todos({ projectId, initial, readOnly }: { projectId: string; ini
       </ul>
       {!readOnly && (
         <form className="tdo-add" onSubmit={add}>
-          <label className="sr-only" htmlFor="td-new">New to-do</label>
-          <input id="td-new" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a to-do, like “Send the logo files”" maxLength={300} />
+          <label className="sr-only" htmlFor={`${headingId}-new`}>New to-do</label>
+          <input id={`${headingId}-new`} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={personal ? 'Add a to-do, like “Renew the drone licence”' : 'Add a to-do, like “Send the logo files”'} maxLength={300} />
+          {personal && <><label className="sr-only" htmlFor={`${headingId}-due`}>Due date (optional)</label><input id={`${headingId}-due`} type="date" className="input tdo-date" value={due} onChange={(e) => setDue(e.target.value)} /></>}
           <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !text.trim()}>Add</button>
         </form>
       )}

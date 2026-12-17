@@ -9,7 +9,7 @@ import type { PipelineStage } from '@/sanity/portal/office-constants'
 import { adminSampleMode } from './config'
 import type { SentEmail } from './email-templates-shared'
 import { sampleOfficeProjects } from './samples'
-import type { InvoiceRecord, LeadDetails, OfficeClient, OfficeProject, OfficeState, TaskRecord } from './types'
+import type { InvoiceRecord, LeadDetails, OfficeClient, OfficeProject, OfficeState, PersonalTodo, TaskRecord } from './types'
 
 /**
  * Back-office reads and writes, all in the private "portal" dataset.
@@ -602,3 +602,24 @@ export async function saveConnection(name: Connection, value: unknown | null) {
   if (value === null) await portalClient.patch(SECRETS_ID).unset([name]).commit()
   else await portalClient.patch(SECRETS_ID).set({ [name]: seal(value) }).commit()
 }
+
+/* ── Personal to-dos (the To-do page's own list, not shared with any client) ── */
+const PERSONAL_ID = 'bo-personal'
+
+export async function getPersonalTodos(): Promise<PersonalTodo[]> {
+  if (sample()) return SAMPLE_PERSONAL
+  const row = await q<{ todos?: PersonalTodo[] } | null>(`*[_id == $id][0]{todos}`, { id: PERSONAL_ID })
+  return row?.todos ?? []
+}
+
+export async function setPersonalTodos(todos: PersonalTodo[]) {
+  if (sample()) return
+  await portalClient.createIfNotExists({ _id: PERSONAL_ID, _type: 'boPersonal' })
+  await portalClient.patch(PERSONAL_ID).set({ todos }).commit()
+}
+
+const SAMPLE_PERSONAL: PersonalTodo[] = [
+  { _key: 's1', text: 'Renew the drone licence', at: '2026-12-01', due: '2026-12-20', list: 'Admin' },
+  { _key: 's2', text: 'Back up the S-Drive cuts folder', at: '2026-12-05', list: 'Gear' },
+  { _key: 's3', text: 'Book the Norman Wells flights', at: '2026-12-10', due: '2026-12-15', list: 'Travel' },
+]

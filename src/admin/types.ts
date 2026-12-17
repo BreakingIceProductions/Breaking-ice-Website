@@ -109,6 +109,9 @@ export type CallSheet = {
   notes?: string
   updatedAt?: string
 }
+/** A to-do on the To-do page's Personal list: never shown to a client. */
+export type PersonalTodo = Todo & { due?: string; list?: string; /** Where it came from, when it was copied in (like TickTick). */ source?: string; sourceId?: string }
+
 
 export type LeadDetails = {
   /** The person who got in touch, as typed on the New lead form. The client's contact (matched by email) wins when there is one. */
