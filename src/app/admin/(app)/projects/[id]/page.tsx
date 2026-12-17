@@ -11,6 +11,8 @@ import { getProject } from '@/admin/data'
 import { composerSetup } from '@/admin/email-templates'
 import { daysBetween, daysSince, fmtRange, today, TZ, fmtDate } from '@/admin/dates'
 import { emailTrack, OPEN_TRACKING_NOTE, type SentEmail } from '@/admin/email-templates-shared'
+import { getConversation } from '@/admin/gmail'
+import type { MailMessage } from '@/admin/mail-shared'
 import { cad } from '@/admin/insights'
 import { isContactLog, isSalesStage } from '@/admin/lead'
 import { MILESTONE_LIST } from '@/admin/milestones'
@@ -45,7 +47,7 @@ import type { PortalPayment } from '@/portal/types'
 import { listRequests, listTemplates } from '@/portal/sign-store'
 import { PIPELINE_STAGES, PROJECT_TYPES, REGIONS } from '@/sanity/portal/office-constants'
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[]; email?: string | string[] }> }
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[]; email?: string | string[]; fresh?: string | string[] }> }
 
 export async function generateMetadata({ params }: Props) {
   await requireAdmin()
@@ -232,6 +234,15 @@ export default async function ProjectPage({ params, searchParams }: Props) {
     payments = pay
     gstNumber = ps.gstNumber
   }
+  // The Emails tab adds the client's own replies, from Gmail. ?fresh=1 skips the cache (the "Check for replies" button).
+  let replies: MailMessage[] = []
+  let mailProblem = false
+  if (tab === 'emails' && p.client._id) {
+    const fresh = (Array.isArray(sp.fresh) ? sp.fresh[0] : sp.fresh) === '1'
+    const conv = await getConversation(p.client._id, fresh).catch(() => ((mailProblem = true), null))
+    // The conversation is already only this client's people; keep what they wrote.
+    replies = (conv?.messages ?? []).filter((m) => !m.mine)
+  }
   // And the Documents tab: what's out for signing on this project, and what can be sent.
   let docRows: RequestRow[] = []
   let docTemplates: SendTemplate[] = []
@@ -305,7 +316,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
             <Overview p={p} stage={stage} si={si} t={t} log={log} lastContact={lastContact} lib={lib} base={base} />
           </div>
         )}
-        {tab === 'emails' && <div className="pj-body"><Emails p={p} /></div>}
+        {tab === 'emails' && <div className="pj-body"><Emails p={p} replies={replies} mailProblem={mailProblem} /></div>}
         {tab === 'files' && <div className="pj-body"><FilesBrowser admin projectId={p._id} slug={p.slug} readOnly={Boolean(admin.viewOnly)} /></div>}
         {tab === 'money' && (
           <div className="pj-body">
@@ -698,24 +709,41 @@ function Overview({ p, stage, si, t, log, lastContact, lib, base }: { p: OfficeP
 
 const KIND_ICON: Record<string, string> = { Email: '✉', 'Quote email': '▤', 'Review email': '▶', 'Payment request': '$', Delivery: '↓' }
 
-function Emails({ p }: { p: OfficeProject }) {
-  const rows = sentToClient(p)
+function Emails({ p, replies, mailProblem }: { p: OfficeProject; replies: MailMessage[]; mailProblem: boolean }) {
+  type Row = ReturnType<typeof sentToClient>[number] & { reply?: boolean; track?: 'opened' | 'waiting' | 'bounced' }
+  const tracks = new Map((p.office.emails ?? []).map((e) => [`e-${e._key}`, emailTrack(e, (iso) => `${day(iso)} at ${clock(iso)}`)?.tone]))
+  const rows: Row[] = [
+    ...sentToClient(p).map((r) => ({ ...r, track: tracks.get(r.key) as Row['track'] })),
+    ...replies.map((m) => ({ key: `r-${m.id}`, at: m.at, kind: 'Reply', text: m.subject || '(no subject)', status: `From ${m.from.name || m.from.email}${m.unread ? ' · unread' : ''}`, reply: true, body: m.body.kind === 'text' ? m.body.main : m.body.main.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() })),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+  const sent = rows.filter((r) => !r.reply)
+  const opened = sent.filter((r) => r.track === 'opened').length
+  const tracked = sent.filter((r) => r.track).length
   return (
     <section className="p-card pj-narrow" aria-labelledby="h-emails">
       <div className="a-card-head">
-        <h2 id="h-emails" className="a-h2">Sent to the client</h2>
+        <h2 id="h-emails" className="a-h2">Emails on this project</h2>
         {(p.office.emails ?? []).some((e) => e.resendId) && <HelpTip label="About “Opened”">{OPEN_TRACKING_NOTE}</HelpTip>}
-        {p.client._id && <Link className="text-link small" href={`/admin/emails?client=${encodeURIComponent(p.client._id)}`}>Open the full conversation</Link>}
+        <span className="em-actions">
+          <Link className="btn btn-secondary btn-sm" href="?tab=emails&fresh=1" scroll={false}>Check for replies</Link>
+          {p.client._id && <Link className="text-link small" href={`/admin/emails?client=${encodeURIComponent(p.client._id)}`}>Open the full conversation</Link>}
+        </span>
       </div>
+      <p className="sa-chips m0">
+        <span className="sa-chip">{sent.length} sent</span>
+        <span className={`sa-chip${replies.length ? ' is-good' : ''}`}>{replies.length} {replies.length === 1 ? 'reply' : 'replies'}</span>
+        {tracked > 0 && <span className={`sa-chip${opened ? ' is-good' : ''}`}>{opened} of {tracked} tracked opened</span>}
+        {mailProblem && <span className="sa-chip is-bad">Couldn’t read Gmail just now</span>}
+      </p>
       {rows.length ? (
-        <ul className="sa-feed">
+        <ul className="sa-feed em-feed">
           {rows.map((r) => (
-            <li key={r.key}>
-              <span className="sa-icon" aria-hidden="true" title={r.kind}>{KIND_ICON[r.kind] ?? '✉'}</span>
+            <li key={r.key} className={r.reply ? 'is-reply' : undefined}>
+              <span className="sa-icon" aria-hidden="true" title={r.kind}>{r.reply ? '↩' : (KIND_ICON[r.kind] ?? '✉')}</span>
               <span className="sa-feed-text">
                 <span className="sr-only">{r.kind}: </span>
                 <strong>{r.text}</strong>
-                {r.status && <span className="sa-need-sub">{r.status}</span>}
+                {r.status && <span className={`sa-need-sub${r.track === 'opened' ? ' em-opened' : r.track === 'bounced' ? ' em-bounced' : ''}`}>{r.status}</span>}
                 {r.body && (
                   <details className="lb-email-text">
                     <summary className="small">Show the email</summary>
