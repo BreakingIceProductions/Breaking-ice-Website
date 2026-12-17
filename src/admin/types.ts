@@ -72,7 +72,16 @@ export type OfficeState = {
   todos?: Todo[]
   /** One call sheet per shoot day (the Call sheets tab). Private to the back office until printed or shared. */
   callSheets?: CallSheet[]
+  /** What the project cost to make (Money tab, Costs and profit). Before GST. */
+  costs?: CostItem[]
+  /** Time logged on the project (Money tab, Time). */
+  time?: TimeEntry[]
+  /** When the running timer started, if one is running. Stopping it logs a TimeEntry. */
+  timerStart?: string
 }
+
+export type CostItem = { _key: string; label: string; kind?: string; amount: number; at: string }
+export type TimeEntry = { _key: string; minutes: number; at: string; note?: string; start?: string }
 
 export type Todo = { _key: string; text: string; done?: boolean; doneAt?: string; doneBy?: string; at?: string }
 

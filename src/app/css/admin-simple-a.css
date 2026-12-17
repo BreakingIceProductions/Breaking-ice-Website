@@ -344,3 +344,28 @@
 .admin .sa-older > summary { cursor: pointer; color: var(--a-muted); }
 .admin .sa-older ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .admin .sa-older li { display: flex; align-items: center; gap: 6px; font-size: var(--a-fs-sm); }
+
+/* Money tab extras: costs and profit, time */
+.admin .mx-viz { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-5); align-items: center; margin-bottom: var(--space-4); }
+.admin .mx-margin { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
+.admin .mx-margin .gx-ring { max-width: 120px; }
+.admin .mx-margin .gx-ring-mid strong { font-size: 1.5rem; line-height: 1.1; }
+.admin .mx-margin .mx-tiles { width: 100%; }
+.admin .mx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.admin .mx-tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin .mx-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--a-radius-in); background: var(--a-tint); }
+.admin .mx-value { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.admin .mx-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-direction: column; }
+.admin .mx-list li { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-3); align-items: center; padding: 8px 0; border-top: 1px solid var(--a-line, rgba(0,0,0,.08)); }
+.admin .mx-amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+.admin .mx-add { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.admin .mx-add .input { flex: 1 1 180px; min-width: 0; }
+.admin .mx-add .mx-num { flex: 0 1 130px; }
+.admin .mx-timer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.admin .mx-timer .input { flex: 1 1 200px; }
+.admin .mx-live { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.admin .mx-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--a-accent); animation: mx-pulse 1.6s ease-in-out infinite; }
+@keyframes mx-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .admin .mx-dot { animation: none; } }
+.admin .mx-weeks { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
+@media (max-width: 720px) { .admin .mx-viz { grid-template-columns: 1fr; } }

@@ -27,6 +27,7 @@ import { CopyButton, NextUp, ProjectMenu, ProjectProgress, StageLeft, StageStrip
 import { QuoteCard } from '@/admin/ui/quote-card'
 import { CallSheets } from '@/admin/ui/call-sheets'
 import { Todos } from '@/admin/ui/todos'
+import { MoneyExtras } from '@/admin/ui/money-extras'
 import { requestRow, sendProjects, sendTemplates } from '@/admin/sign-rows'
 import { RequestTable, SendDocumentToggle, type RequestRow, type SendTemplate } from '@/admin/ui/sign-requests'
 import { ReviewEmail } from '@/admin/ui/review-email'
@@ -320,6 +321,14 @@ export default async function ProjectPage({ params, searchParams }: Props) {
               gst={Boolean(gstNumber) && !p.client.noGst}
             />
           </Money>
+          <MoneyExtras
+            projectId={p._id}
+            price={p.projectType === 'retainer' ? p.retainer?.monthlyFee : (p.quote?.signature?.total ?? p.quoteAmount)}
+            initialCosts={p.office.costs ?? []}
+            initialTime={p.office.time ?? []}
+            initialTimer={p.office.timerStart}
+            readOnly={Boolean(admin.viewOnly)}
+          />
           </div>
         )}
         {tab === 'review' && <Portal p={p} si={si} lib={lib} viewAs={viewAs} clientPath={clientPath} preBooking={preBooking} galleries={galleries} to={emailed.map((c) => c.name.split(' ')[0]).join(', ') || 'the client'} />}
