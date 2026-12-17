@@ -126,7 +126,6 @@ function toState(raw?: string): PublerPiece['state'] | null {
 }
 
 export const normText = (t?: string) => (t ?? '').trim().replace(/\s+/g, ' ').slice(0, 200)
-const minuteOf = (iso?: string) => (iso ? new Date(iso).toISOString().slice(0, 16) : '')
 
 const METRIC_KEYS: [keyof NonNullable<RawInsight['analytics']>, keyof PostMetrics][] = [
   ['reach', 'reach'],
@@ -280,15 +279,26 @@ export async function publerPieces(workspaceId: string | undefined, from: string
     if (opts.insights !== false && flat.some((f) => f.state === 'published')) {
       try {
         const insights = await insightsOf(ws, from, to)
-        // Insight ids aren't post ids: match on account, the minute it went out, and how the text starts.
+        // Insight ids aren't post ids. Match on account first, then the closest time (published time can
+        // drift from the scheduled one), preferring a text match. Each insight is used once.
+        const used = new Set<RawInsight>()
+        const key = (t?: string) => normText(t).replace(/[^\p{L}\p{N} ]/gu, '').slice(0, 24).toLowerCase()
+        let matched = 0
         for (const f of flat) {
           if (f.state !== 'published') continue
-          const prefix = normText(f.text).slice(0, 40).toLowerCase()
-          const hit = insights.find(
-            (i) => String(i.account_id) === String(f.post.account_id) && minuteOf(i.scheduled_at) === minuteOf(f.at) && normText(i.text).slice(0, 40).toLowerCase() === prefix,
-          )
-          if (hit?.analytics) addMetrics((f.metrics = {}), hit.analytics)
+          const at = new Date(f.at).getTime()
+          const k = key(f.text)
+          const near = insights
+            .filter((i) => !used.has(i) && String(i.account_id) === String(f.post.account_id) && i.scheduled_at && Math.abs(new Date(i.scheduled_at).getTime() - at) < 6 * 3600_000)
+            .sort((a, b) => Number(key(b.text) === k) - Number(key(a.text) === k) || Math.abs(new Date(a.scheduled_at!).getTime() - at) - Math.abs(new Date(b.scheduled_at!).getTime() - at))
+          const hit = near.find((i) => key(i.text) === k) ?? (near.length === 1 ? near[0] : undefined)
+          if (hit?.analytics) {
+            used.add(hit)
+            addMetrics((f.metrics = {}), hit.analytics)
+            matched++
+          }
         }
+        console.log(`[publer] insights ${insights.length}, published ${flat.filter((f) => f.state === 'published').length}, matched ${matched}`)
       } catch (e) {
         console.error('[publer] insights failed', e)
         note = 'Publer’s numbers (reach, engagement) couldn’t be loaded just now.'
