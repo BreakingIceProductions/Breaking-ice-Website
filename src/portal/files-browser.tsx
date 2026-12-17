@@ -1109,7 +1109,7 @@ function Tree({ folders, parent, depth, at, over, open, admin, crumbs, statsOf, 
         const expanded = open[f.id] ?? crumbs.some((c) => c.id === f.id)
         return (
           <li key={f.id}>
-            <div className={`fx-trow${at === f.id ? ' is-on' : ''}${over === f.id ? ' is-over' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} {...dropOn(f.id)}>
+            <div className={`fx-trow${at === f.id ? ' is-on' : ''}${over === f.id ? ' is-over' : ''}`} style={{ paddingLeft: 26 + depth * 18 }} {...dropOn(f.id)}>
               {kids ? <button type="button" className="fx-tchev" aria-expanded={expanded} aria-label={`${expanded ? 'Close' : 'Open'} ${plain(f.name)}`} onClick={() => onToggle(f.id)}><Chevron open={expanded} /></button> : <span className="fx-tchev" />}
               <button type="button" onClick={() => onOpen(f.id)} aria-current={at === f.id ? 'page' : undefined}>
                 <FolderIcon />
