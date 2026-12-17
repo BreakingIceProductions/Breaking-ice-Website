@@ -206,7 +206,7 @@ export function Board({ columns, cards, stages, empty, archive, leads: allLeads,
                             <strong className="bd-title">{c.title}</strong>
                             {(c.amount || c.budget) && <span className="bd-amount">{!c.amount && c.budget ? <><span className="sr-only">Budget </span>{c.budget}</> : money(c.amount)}</span>}
                             <span className="sc-card-marks">
-                              {c.checks.length > 0 ? <Segments total={c.checks.length} done={done} label={`${done} of ${c.checks.length} done`} /> : <span />}
+                              {c.checks.length > 0 ? <span className="bd-stepsum" title={`Steps for this stage: ${done} of ${c.checks.length} done. Next: ${nextOf(c)}`}><Segments total={c.checks.length} done={done} label={`${done} of ${c.checks.length} stage steps done`} /><span className="bd-stepsum-text" aria-hidden="true">{done}/{c.checks.length} steps</span></span> : <span />}
                               <DaysChip days={c.days} cold={c.cold} />
                             </span>
                           </button>

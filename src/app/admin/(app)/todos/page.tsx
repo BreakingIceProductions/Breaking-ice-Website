@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { requireAdmin } from '@/admin/auth'
 import { getPersonalTodos, listProjects } from '@/admin/data'
 import { Todos } from '@/admin/ui/todos'
+import { PersonalBoard } from '@/admin/ui/personal-board'
 import { Segments } from '@/admin/ui/graphics'
 
 export const dynamic = 'force-dynamic'
@@ -18,10 +19,6 @@ export default async function TodoPage() {
   const withTodos = projects
     .filter((p) => !p.archived && (p.office.todos ?? []).length > 0)
     .sort((a, b) => (b.office.todos ?? []).filter((t) => !t.done).length - (a.office.todos ?? []).filter((t) => !t.done).length)
-  const today = new Date().toLocaleDateString('en-CA')
-  const late = personal.filter((t) => !t.done && t.due && t.due < today).length
-  const openPersonal = personal.filter((t) => !t.done).length
-  const openClient = withTodos.reduce((n, p) => n + (p.office.todos ?? []).filter((t) => !t.done).length, 0)
   return (
     <div className="a-page">
       <header className="a-head">
@@ -29,14 +26,10 @@ export default async function TodoPage() {
           <h1 className="a-h1">To-do</h1>
           <p className="muted m0">Your own list on the left, never shown to a client. Each project&rsquo;s to-dos on the right; the client sees and ticks those on their portal.</p>
         </div>
-        <span className="sa-chips">
-          <span className="sa-chip">{openPersonal} personal open</span>
-          {late > 0 && <span className="sa-chip is-bad">{late} overdue</span>}
-          <span className="sa-chip">{openClient} on client projects</span>
-        </span>
+
       </header>
       <div className="td-page">
-        <Todos personal compact initial={personal} readOnly={Boolean(admin.viewOnly)} title="Personal" headingId="h-personal" intro={<p className="small muted m0">Only you see these. Add a due date and overdue ones turn red.</p>} />
+        <PersonalBoard initial={personal} readOnly={Boolean(admin.viewOnly)} />
         <div className="stack ap-gap-4">
           {withTodos.length ? withTodos.map((p) => {
             const list = p.office.todos ?? []
