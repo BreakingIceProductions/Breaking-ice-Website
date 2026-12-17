@@ -1,9 +1,8 @@
 import Link from 'next/link'
-import { googleOAuthReady, ticktickReady, zohoReady } from '@/admin/config'
+import { googleOAuthReady, zohoReady } from '@/admin/config'
 import { googleConnection, hasGmailScope } from '@/admin/gcal'
 import { zohoConnection, zohoNeedsReconnect } from '@/admin/zoho'
 import { wisprConnection, wisprReady } from '@/admin/wispr'
-import { ticktickConnection } from '@/admin/ticktick'
 import { portalEnv, stripeReady } from '@/portal/config'
 import { r2Ready } from '@/portal/r2'
 
@@ -14,11 +13,10 @@ type Light = { name: string; tone: 'on' | 'warn' | 'off'; note: string }
  * reconnect, grey when it isn't set up. The whole panel opens Settings, where each one is fixed.
  */
 export async function ConnectionLights() {
-  const [gcal, zoho, wispr, tt] = await Promise.all([
+  const [gcal, zoho, wispr] = await Promise.all([
     googleConnection().catch(() => null),
     zohoConnection().catch(() => null),
     wisprConnection().catch(() => null),
-    ticktickConnection().catch(() => null),
   ])
   const signed = (c: unknown, ready: boolean, ok = 'Connected'): Pick<Light, 'tone' | 'note'> =>
     c ? { tone: 'on', note: ok } : ready ? { tone: 'warn', note: 'Signed out' } : { tone: 'off', note: 'Not set up' }
@@ -30,7 +28,6 @@ export async function ConnectionLights() {
     { name: 'Email sending', ...(portalEnv.resendKey ? { tone: 'on' as const, note: 'Ready' } : { tone: 'off' as const, note: 'Not set up' }) },
     { name: 'Review storage', ...(r2Ready() ? { tone: 'on' as const, note: 'Ready' } : { tone: 'off' as const, note: 'Not set up' }) },
     { name: 'Wispr Flow', ...signed(wispr, wisprReady()) },
-    { name: 'TickTick', ...signed(tt, ticktickReady()) },
   ]
   const bad = lights.filter((l) => l.tone === 'warn').length
   const on = lights.filter((l) => l.tone === 'on').length

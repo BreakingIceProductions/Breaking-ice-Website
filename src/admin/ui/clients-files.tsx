@@ -1,5 +1,6 @@
 'use client'
 
+import { Mark } from '@/components/brand'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
@@ -151,9 +152,12 @@ function Collage({ srcs, initials }: { srcs: string[]; initials?: string }) {
   const img = (s: string) => <img src={s} alt="" loading="lazy" />
   if (!a) {
     return (
-      <span className="fx-col-empty">
+      <span className={`fx-col-empty${initials ? ' fxc-shards' : ''}`}>
         {initials ? (
-          <span className="fxc-initials" aria-hidden="true">{initials.replace(/[^\p{L}\p{N}\s-]/gu, '').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+          <span className="fxc-crest" aria-hidden="true">
+            <Mark size={64} left="var(--fx-copper-fill)" right="var(--fxc-mark-right)" />
+            <span className="fxc-crest-name">{initials}</span>
+          </span>
         ) : (
           <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="fx-folder-ico"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
         )}
