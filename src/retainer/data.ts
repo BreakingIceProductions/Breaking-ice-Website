@@ -5,6 +5,7 @@ import { CLIENT_FIELDS, findClientsByEmail, portalClient } from '@/portal/data'
 import { fileMeta, findClientSubfolder, listFolderFiles, listSubfolders } from '@/portal/drive'
 import type { DriveFile, PortalClient, Session } from '@/portal/types'
 import { publerPieces, publerReady, type PublerResult } from './publer'
+import { withMetaImages } from './meta'
 import { SAMPLE_RETAINER_ID, sampleItems, samplePieces, sampleRetainerClient } from './samples'
 import { BRAND_COLOURS, type BrandImage, type ItemStatus, type ItemType, type MonthKey, type PublerPiece, type RetainerBrand, type RetainerItem, type RetainerMonth, type RetainerMonthView, type RetainerSettings } from './types'
 
@@ -193,7 +194,7 @@ export async function piecesForMonth(c: RetainerClient, month: MonthKey, opts: {
   if (isSampleRetainer(c)) return { pieces: month <= monthKey() ? samplePieces(month, new Date().toISOString()) : [] }
   // Publer's dates are plain days, so ask for a day either side and keep what falls in the month here.
   const r = await publerPieces(c.retainer.publerWorkspaceId, addDays(`${month}-01`, -1), addDays(`${month}-${String(daysIn(month)).padStart(2, '0')}`, 1), opts)
-  const pieces = r.pieces.filter((p) => monthKey(new Date(p.at)) === month)
+  const pieces = await withMetaImages(r.pieces.filter((p) => monthKey(new Date(p.at)) === month), `${month}-01T00:00:00Z`, `${month}-${String(daysIn(month)).padStart(2, '0')}T23:59:59Z`)
   const failed = Boolean(r.note) && publerReady() && Boolean(c.retainer.publerWorkspaceId)
   return { pieces, ...(r.note ? { note: r.note } : {}), ...(failed ? { failed } : {}) }
 }

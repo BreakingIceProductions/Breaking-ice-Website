@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { MonthKey, Network, PostMetrics, PublerPiece } from '@/retainer/types'
 
 /**
@@ -96,13 +96,29 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
         {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
       <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}{c && (broken || !shows(c.src)) && <span className="rc-pc-media" title={c.video ? 'Video' : 'Photo'}>{c.video ? <PlayIcon /> : <PhotoIcon />}{(p.media?.length ?? 0) > 1 ? p.media!.length : ''}</span>}</span>
-      {c?.src && !broken && shows(c.src) && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
-      )}
+      {c?.src && !broken && shows(c.src) && <Polaroids p={p} onFail={() => setBroken(true)} />}
       <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
       <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
+  )
+}
+
+/** Up to three images as overlapping, slightly tilted prints (like the Photos card on the site). */
+function Polaroids({ p, onFail }: { p: PublerPiece; onFail: () => void }) {
+  const list = (p.media ?? []).map((m) => (m.kind === 'video' ? m.thumb : m.url)).filter((u): u is string => shows(u)).slice(0, 3)
+  if (!list.length) return null
+  const tilt = list.length === 1 ? [-2] : list.length === 2 ? [-6, 5] : [-8, 1, 7]
+  return (
+    <span className={`rc-pol rc-pol-${list.length}`} aria-hidden="true">
+      {list.map((u, i) => (
+        <span key={u} className="rc-pol-print" style={{ '--r': `${tilt[i]}deg`, '--i': i } as CSSProperties}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={u} alt="" loading="lazy" decoding="async" onError={i === 0 ? onFail : undefined} />
+        </span>
+      ))}
+      {(p.media?.length ?? 0) > 3 && <span className="rc-pol-more">+{p.media!.length - 3}</span>}
+      {p.media?.[0]?.kind === 'video' && <span className="rc-pol-play"><PlayIcon /></span>}
+    </span>
   )
 }
 
