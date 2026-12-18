@@ -32,6 +32,12 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-CA', { tim
 const fmtLong = (iso: string) => new Date(iso).toLocaleString('en-CA', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const num = (n: number) => n.toLocaleString('en-CA')
 
+/** Publer's CDN refuses to show its files on other sites, so don't make the browser wait on them. */
+const shows = (url?: string) => {
+  if (!url) return false
+  try { return !/(^|\.)publer\.(com|io)$/i.test(new URL(url).hostname) } catch { return false }
+}
+
 function cover(p: PublerPiece) {
   const m = p.media?.[0]
   if (!m) return undefined
@@ -42,11 +48,11 @@ function cover(p: PublerPiece) {
 function Thumb({ p, size }: { p: PublerPiece; size: 'sm' | 'lg' }) {
   const c = cover(p)
   const [broken, setBroken] = useState(false)
-  if (c && !broken && c.src) {
+  if (c && !broken && shows(c.src)) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="rc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
   }
-  if (c?.video && !broken) {
+  if (c?.video && !broken && shows(c.video)) {
     return <video className="rc-img" src={`${c.video}#t=0.5`} muted playsInline preload="metadata" onError={() => setBroken(true)} aria-hidden="true" />
   }
   return <span className={`rc-text-tile rc-text-${size}`}>{p.text.replace(/\s+/g, ' ').trim().slice(0, size === 'sm' ? 40 : 160) || 'No caption'}</span>
@@ -90,11 +96,11 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
         {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
       <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
-      {c?.src && !broken && (
+      {c?.src && !broken && shows(c.src) && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
       )}
-      {c && (broken || !c.src) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
+      {c && (broken || !shows(c.src)) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
       <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
       <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
@@ -261,7 +267,7 @@ function PostDialog({ p, onClose }: { p: PublerPiece; onClose: () => void }) {
         <div className="rc-dlg-media">
           {embed ? (
             <iframe src={embed.src} title={`The post on ${embed.network === 'instagram' ? 'Instagram' : 'Facebook'}`} className={`rc-dlg-embed rc-dlg-embed-${embed.network}`} loading="lazy" allow="encrypted-media" />
-          ) : m && !broken ? (
+          ) : m && !broken && shows(m.url) ? (
             m.kind === 'video' ? (
               <video src={m.url} poster={m.thumb} controls playsInline className="rc-dlg-img" onError={() => setBroken(true)} />
             ) : (

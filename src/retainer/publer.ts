@@ -140,8 +140,13 @@ const METRIC_KEYS: [keyof NonNullable<RawInsight['analytics']>, keyof PostMetric
 
 function addMetrics(into: PostMetrics, a: NonNullable<RawInsight['analytics']>) {
   for (const [from, to] of METRIC_KEYS) {
-    const v = a[from]
-    if (typeof v === 'number' && Number.isFinite(v)) into[to] = (into[to] ?? 0) + v
+    // Publer sends some numbers as strings ("1,204"), and a few as { value } objects.
+    const raw: unknown = a[from]
+    const v = typeof raw === 'number' ? raw
+      : typeof raw === 'string' ? Number(raw.replace(/[,\s]/g, ''))
+      : raw && typeof raw === 'object' && 'value' in raw ? Number((raw as { value: unknown }).value)
+      : NaN
+    if (Number.isFinite(v)) into[to] = (into[to] ?? 0) + v
   }
 }
 
@@ -298,6 +303,8 @@ export async function publerPieces(workspaceId: string | undefined, from: string
             matched++
           }
         }
+        const sample = insights.find((i) => i.analytics)?.analytics
+        if (sample) console.log('[publer] insight shape', Object.entries(sample).slice(0, 12).map(([k, v]) => `${k}:${typeof v}`).join(' '))
         console.log(`[publer] insights ${insights.length}, published ${flat.filter((f) => f.state === 'published').length}, matched ${matched}`)
       } catch (e) {
         console.error('[publer] insights failed', e)
