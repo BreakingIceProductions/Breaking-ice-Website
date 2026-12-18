@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { MonthKey, Network, PostMetrics, PublerPiece } from '@/retainer/types'
 
 /**
@@ -32,6 +32,12 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-CA', { tim
 const fmtLong = (iso: string) => new Date(iso).toLocaleString('en-CA', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const num = (n: number) => n.toLocaleString('en-CA')
 
+/** Publer's CDN refuses to show its files on other sites, so don't make the browser wait on them. */
+const shows = (url?: string) => {
+  if (!url) return false
+  try { return !/(^|\.)publer\.(com|io)$/i.test(new URL(url).hostname) } catch { return false }
+}
+
 function cover(p: PublerPiece) {
   const m = p.media?.[0]
   if (!m) return undefined
@@ -42,11 +48,11 @@ function cover(p: PublerPiece) {
 function Thumb({ p, size }: { p: PublerPiece; size: 'sm' | 'lg' }) {
   const c = cover(p)
   const [broken, setBroken] = useState(false)
-  if (c && !broken && c.src) {
+  if (c && !broken && shows(c.src)) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="rc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
   }
-  if (c?.video && !broken) {
+  if (c?.video && !broken && shows(c.video)) {
     return <video className="rc-img" src={`${c.video}#t=0.5`} muted playsInline preload="metadata" onError={() => setBroken(true)} aria-hidden="true" />
   }
   return <span className={`rc-text-tile rc-text-${size}`}>{p.text.replace(/\s+/g, ' ').trim().slice(0, size === 'sm' ? 40 : 160) || 'No caption'}</span>
@@ -89,18 +95,35 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
         </span>
         {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
-      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
-      {c?.src && !broken && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
-      )}
-      {c && (broken || !c.src) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
+      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}{c && (broken || !shows(c.src)) && <span className="rc-pc-media" title={c.video ? 'Video' : 'Photo'}>{c.video ? <PlayIcon /> : <PhotoIcon />}{(p.media?.length ?? 0) > 1 ? p.media!.length : ''}</span>}</span>
+      {c?.src && !broken && shows(c.src) && <Polaroids p={p} onFail={() => setBroken(true)} />}
       <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
       <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
   )
 }
 
+/** Up to three images as overlapping, slightly tilted prints (like the Photos card on the site). */
+function Polaroids({ p, onFail }: { p: PublerPiece; onFail: () => void }) {
+  const list = (p.media ?? []).map((m) => (m.kind === 'video' ? m.thumb : m.url)).filter((u): u is string => shows(u)).slice(0, 3)
+  if (!list.length) return null
+  const tilt = list.length === 1 ? [-2] : list.length === 2 ? [-6, 5] : [-8, 1, 7]
+  return (
+    <span className={`rc-pol rc-pol-${list.length}`} aria-hidden="true">
+      {list.map((u, i) => (
+        <span key={u} className="rc-pol-print" style={{ '--r': `${tilt[i]}deg`, '--i': i } as CSSProperties}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={u} alt="" loading="lazy" decoding="async" onError={i === 0 ? onFail : undefined} />
+        </span>
+      ))}
+      {(p.media?.length ?? 0) > 3 && <span className="rc-pol-more">+{p.media!.length - 3}</span>}
+      {p.media?.[0]?.kind === 'video' && <span className="rc-pol-play"><PlayIcon /></span>}
+    </span>
+  )
+}
+
+const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M6.5 5.5v5l4-2.5z" fill="currentColor" /></svg>
+const PhotoIcon = () => <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="5.5" cy="6.5" r="1.3" fill="currentColor" /><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
 const ClockIcon = () => <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
 const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M4.8 8.2l2.1 2.1 4.3-4.5" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const CalIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="11.4" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M1.8 6.5h12.4M5 1.5v2.6M11 1.5v2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
@@ -261,7 +284,7 @@ function PostDialog({ p, onClose }: { p: PublerPiece; onClose: () => void }) {
         <div className="rc-dlg-media">
           {embed ? (
             <iframe src={embed.src} title={`The post on ${embed.network === 'instagram' ? 'Instagram' : 'Facebook'}`} className={`rc-dlg-embed rc-dlg-embed-${embed.network}`} loading="lazy" allow="encrypted-media" />
-          ) : m && !broken ? (
+          ) : m && !broken && shows(m.url) ? (
             m.kind === 'video' ? (
               <video src={m.url} poster={m.thumb} controls playsInline className="rc-dlg-img" onError={() => setBroken(true)} />
             ) : (
