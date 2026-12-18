@@ -82,21 +82,18 @@ function Badges({ p }: { p: PublerPiece }) {
   )
 }
 
-/** A post card like Publer's calendar: accounts, time, an image strip, three lines of caption, status. */
+/** A post card like Publer's calendar: network tokens, time, three lines of caption, status. */
 function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
-  const c = cover(p)
-  const [broken, setBroken] = useState(false)
   const nets = [...new Map(p.networks.map((n) => [`${n.network}|${n.accountName ?? ''}`, n])).values()]
   return (
     <button type="button" className={`rc-pc rc-${p.state}`} onClick={onOpen} aria-label={`${p.state === 'published' ? 'Posted' : 'Scheduled'} ${fmtTime(p.at)}: ${p.text.slice(0, 60) || 'no caption'}. Open details`}>
       <span className="rc-pc-top">
         <span className="rc-avatars" aria-hidden="true">
-          {nets.map((n) => <span key={`${n.network}${n.accountName}`} className={`rc-avatar rc-net-${n.network}`} title={n.accountName}>{NET[n.network]?.short ?? '•'}</span>)}
+          {[...new Set(nets.map((n) => n.network))].map((net, i) => <span key={net} className={`rc-avatar rc-tok rc-net-${net}`} style={{ zIndex: 9 - i }} title={NET[net]?.name}><NetGlyph net={net} /></span>)}
         </span>
         {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
-      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}{c && (broken || !shows(c.src)) && <span className="rc-pc-media" title={c.video ? 'Video' : 'Photo'}>{c.video ? <PlayIcon /> : <PhotoIcon />}{(p.media?.length ?? 0) > 1 ? p.media!.length : ''}</span>}</span>
-      {c?.src && !broken && shows(c.src) && <Polaroids p={p} onFail={() => setBroken(true)} />}
+      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
       <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
       <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
@@ -104,22 +101,11 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
 }
 
 /** Up to three images as overlapping, slightly tilted prints (like the Photos card on the site). */
-function Polaroids({ p, onFail }: { p: PublerPiece; onFail: () => void }) {
-  const list = (p.media ?? []).map((m) => (m.kind === 'video' ? m.thumb : m.url)).filter((u): u is string => shows(u)).slice(0, 3)
-  if (!list.length) return null
-  const tilt = list.length === 1 ? [-2] : list.length === 2 ? [-6, 5] : [-8, 1, 7]
-  return (
-    <span className={`rc-pol rc-pol-${list.length}`} aria-hidden="true">
-      {list.map((u, i) => (
-        <span key={u} className="rc-pol-print" style={{ '--r': `${tilt[i]}deg`, '--i': i } as CSSProperties}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={u} alt="" loading="lazy" decoding="async" onError={i === 0 ? onFail : undefined} />
-        </span>
-      ))}
-      {(p.media?.length ?? 0) > 3 && <span className="rc-pol-more">+{p.media!.length - 3}</span>}
-      {p.media?.[0]?.kind === 'video' && <span className="rc-pol-play"><PlayIcon /></span>}
-    </span>
-  )
+
+function NetGlyph({ net }: { net: Network }) {
+  if (net === 'facebook') return <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 8h3V4h-3c-2.8 0-4.5 1.9-4.5 4.6V11H7v4h2.5v9h4v-9h3l.5-4h-3.5V8.9c0-.6.4-.9 1-.9z" /></svg>
+  if (net === 'instagram') return <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2.4" /><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="2.4" /><circle cx="17.4" cy="6.6" r="1.4" fill="currentColor" /></svg>
+  return <>{NET[net]?.short ?? '•'}</>
 }
 
 const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M6.5 5.5v5l4-2.5z" fill="currentColor" /></svg>
@@ -173,7 +159,7 @@ export function ContentCalendar({ month, pieces, todayKey }: { month: MonthKey; 
               return (
                 <li key={a.key}>
                   <button type="button" className={`rc-acct${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(a.key)}>
-                    <span className={`rc-avatar rc-net-${a.network}`} aria-hidden="true">{NET[a.network]?.short ?? '•'}</span>
+                    <span className={`rc-avatar rc-net-${a.network}`} aria-hidden="true"><NetGlyph net={a.network} /></span>
                     <span className="rc-acct-name">{a.name}<small>{NET[a.network]?.name}</small></span>
                     <span className="rc-acct-n">{a.count}</span>
                   </button>
