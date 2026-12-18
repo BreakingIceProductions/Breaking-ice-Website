@@ -95,18 +95,19 @@ function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
         </span>
         {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
       </span>
-      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
+      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}{c && (broken || !shows(c.src)) && <span className="rc-pc-media" title={c.video ? 'Video' : 'Photo'}>{c.video ? <PlayIcon /> : <PhotoIcon />}{(p.media?.length ?? 0) > 1 ? p.media!.length : ''}</span>}</span>
       {c?.src && !broken && shows(c.src) && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
       )}
-      {c && (broken || !shows(c.src)) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
       <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
       <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
     </button>
   )
 }
 
+const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M6.5 5.5v5l4-2.5z" fill="currentColor" /></svg>
+const PhotoIcon = () => <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="5.5" cy="6.5" r="1.3" fill="currentColor" /><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
 const ClockIcon = () => <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
 const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M4.8 8.2l2.1 2.1 4.3-4.5" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const CalIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="11.4" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M1.8 6.5h12.4M5 1.5v2.6M11 1.5v2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
