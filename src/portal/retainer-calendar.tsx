@@ -52,6 +52,21 @@ function Thumb({ p, size }: { p: PublerPiece; size: 'sm' | 'lg' }) {
   return <span className={`rc-text-tile rc-text-${size}`}>{p.text.replace(/\s+/g, ' ').trim().slice(0, size === 'sm' ? 40 : 160) || 'No caption'}</span>
 }
 
+/** The official embed for a live Instagram or Facebook post (Publer's own images can't be shown off Publer). */
+function embedOf(p: PublerPiece): { src: string; network: 'instagram' | 'facebook' } | undefined {
+  if (p.state !== 'published') return undefined
+  for (const n of p.networks) {
+    if (n.network !== 'instagram' || !n.link) continue
+    const m = n.link.match(/instagram\.com\/(?:[^/]+\/)?(p|reel|tv)\/([\w-]+)/)
+    if (m) return { src: `https://www.instagram.com/${m[1]}/${m[2]}/embed/`, network: 'instagram' }
+  }
+  for (const n of p.networks) {
+    if (n.network !== 'facebook' || !n.link || !/^https:\/\/(www\.|m\.)?facebook\.com\//.test(n.link)) continue
+    return { src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(n.link)}&show_text=false&width=500`, network: 'facebook' }
+  }
+  return undefined
+}
+
 function Badges({ p }: { p: PublerPiece }) {
   const nets = [...new Set(p.networks.map((n) => n.network))]
   return (
@@ -60,6 +75,35 @@ function Badges({ p }: { p: PublerPiece }) {
     </span>
   )
 }
+
+/** A post card like Publer's calendar: accounts, time, an image strip, three lines of caption, status. */
+function Card({ p, onOpen }: { p: PublerPiece; onOpen: () => void }) {
+  const c = cover(p)
+  const [broken, setBroken] = useState(false)
+  const nets = [...new Map(p.networks.map((n) => [`${n.network}|${n.accountName ?? ''}`, n])).values()]
+  return (
+    <button type="button" className={`rc-pc rc-${p.state}`} onClick={onOpen} aria-label={`${p.state === 'published' ? 'Posted' : 'Scheduled'} ${fmtTime(p.at)}: ${p.text.slice(0, 60) || 'no caption'}. Open details`}>
+      <span className="rc-pc-top">
+        <span className="rc-avatars" aria-hidden="true">
+          {nets.map((n) => <span key={`${n.network}${n.accountName}`} className={`rc-avatar rc-net-${n.network}`} title={n.accountName}>{NET[n.network]?.short ?? '•'}</span>)}
+        </span>
+        {nets.length === 1 && nets[0].accountName && <span className="rc-pc-acct">{nets[0].accountName}</span>}
+      </span>
+      <span className="rc-pc-time"><ClockIcon /> {fmtTime(p.at)}</span>
+      {c?.src && !broken && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="rc-pc-img" src={c.src} alt="" loading="lazy" onError={() => setBroken(true)} />
+      )}
+      {c && (broken || !c.src) && <span className={`rc-pc-img rc-pc-blank rc-net-${nets[0]?.network ?? 'other'}`} aria-hidden="true">{c.video ? '▶' : (p.media?.length ?? 0) > 1 ? `${p.media!.length} images` : 'Image'}</span>}
+      <span className="rc-pc-text">{p.text.trim() || 'No caption'}</span>
+      <span className={`rc-pc-status rc-status-${p.state}`}>{p.state === 'published' ? <CheckIcon /> : <CalIcon />}<span>{p.state === 'published' ? 'Posted' : 'Scheduled'}</span></span>
+    </button>
+  )
+}
+
+const ClockIcon = () => <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+const CheckIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M4.8 8.2l2.1 2.1 4.3-4.5" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const CalIcon = () => <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="11.4" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M1.8 6.5h12.4M5 1.5v2.6M11 1.5v2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
 
 export function ContentCalendar({ month, pieces, todayKey }: { month: MonthKey; pieces: PublerPiece[]; todayKey: string }) {
   const [open, setOpen] = useState<PublerPiece | null>(null)
@@ -78,44 +122,70 @@ export function ContentCalendar({ month, pieces, todayKey }: { month: MonthKey; 
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)]
   while (cells.length % 7) cells.push(null)
 
-  const published = pieces.filter((p) => p.state === 'published').length
-  const scheduled = pieces.length - published
+  const accounts = useMemo(() => {
+    const m = new Map<string, { key: string; network: Network; name: string; count: number }>()
+    for (const p of pieces) for (const n of p.networks) {
+      const key = `${n.network}|${n.accountName ?? ''}`
+      const a = m.get(key) ?? { key, network: n.network, name: n.accountName || NET[n.network]?.name || 'Other', count: 0 }
+      a.count++
+      m.set(key, a)
+    }
+    return [...m.values()].sort((x, y) => x.network.localeCompare(y.network) || x.name.localeCompare(y.name))
+  }, [pieces])
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  const visible = (p: PublerPiece) => !hidden.size || p.networks.some((n) => !hidden.has(`${n.network}|${n.accountName ?? ''}`))
+  const toggle = (k: string) => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const shown = pieces.filter(visible)
+  const published = shown.filter((p) => p.state === 'published').length
+  const scheduled = shown.length - published
 
   return (
     <div className="rc">
-      <div className="rc-legend" aria-hidden="true">
-        <span><i className="rc-dot rc-dot-published" /> Posted · {published}</span>
-        <span><i className="rc-dot rc-dot-scheduled" /> Scheduled · {scheduled}</span>
-      </div>
-      <div className="rc-grid" role="grid" aria-label={`Posts in ${new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`}>
-        <div className="rc-row rc-head" role="row">
-          {WEEKDAYS.map((d) => <span key={d} role="columnheader" className="rc-wd">{d}</span>)}
-        </div>
-        {Array.from({ length: cells.length / 7 }, (_, w) => (
-          <div key={w} className="rc-row" role="row">
-            {cells.slice(w * 7, w * 7 + 7).map((d, i) => {
-              if (d === null) return <span key={i} role="gridcell" className="rc-cell rc-empty" />
-              const k = `${month}-${String(d).padStart(2, '0')}`
-              const list = byDay.get(k) ?? []
+      <div className="rc-layout">
+        <aside className="rc-side" aria-label="Show posts from">
+          <p className="rc-side-h">Accounts</p>
+          <ul>
+            {accounts.map((a) => {
+              const on = !hidden.has(a.key)
               return (
-                <div key={i} role="gridcell" className={`rc-cell${k === todayKey ? ' rc-today' : ''}${k < todayKey ? ' rc-past' : ''}${list.length ? ' rc-has' : ''}`}>
-                  <span className="rc-daynum">{d}</span>
-                  <div className="rc-posts">
-                    {list.slice(0, 3).map((p) => (
-                      <button key={p.id} type="button" className={`rc-post rc-${p.state}`} onClick={() => setOpen(p)} aria-label={`${p.state === 'published' ? 'Posted' : 'Scheduled'} ${fmtTime(p.at)}: ${p.text.slice(0, 60) || 'no caption'}. Open details`}>
-                        <Thumb p={p} size="sm" />
-                        <Badges p={p} />
-                        <i className={`rc-dot rc-dot-${p.state}`} aria-hidden="true" />
-                        {(p.media?.length ?? 0) > 1 && <span className="rc-multi" aria-hidden="true">{p.media!.length}</span>}
-                      </button>
-                    ))}
-                    {list.length > 3 && <button type="button" className="rc-more" onClick={() => setOpen(list[3])}>+{list.length - 3}</button>}
-                  </div>
-                </div>
+                <li key={a.key}>
+                  <button type="button" className={`rc-acct${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(a.key)}>
+                    <span className={`rc-avatar rc-net-${a.network}`} aria-hidden="true">{NET[a.network]?.short ?? '•'}</span>
+                    <span className="rc-acct-name">{a.name}<small>{NET[a.network]?.name}</small></span>
+                    <span className="rc-acct-n">{a.count}</span>
+                  </button>
+                </li>
               )
             })}
+          </ul>
+          {hidden.size > 0 && <button type="button" className="rc-side-all" onClick={() => setHidden(new Set())}>Show all</button>}
+          <div className="rc-legend" aria-hidden="true">
+            <span><i className="rc-dot rc-dot-published" /> Posted · {published}</span>
+            <span><i className="rc-dot rc-dot-scheduled" /> Scheduled · {scheduled}</span>
           </div>
-        ))}
+        </aside>
+        <div className="rc-scroll">
+          <div className="rc-grid" role="grid" aria-label={`Posts in ${new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`}>
+            <div className="rc-row rc-head" role="row">
+              {WEEKDAYS.map((d) => <span key={d} role="columnheader" className="rc-wd">{d}</span>)}
+            </div>
+            {Array.from({ length: cells.length / 7 }, (_, w) => (
+              <div key={w} className="rc-row" role="row">
+                {cells.slice(w * 7, w * 7 + 7).map((d, i) => {
+                  if (d === null) return <span key={i} role="gridcell" className="rc-cell rc-empty" />
+                  const k = `${month}-${String(d).padStart(2, '0')}`
+                  const list = (byDay.get(k) ?? []).filter(visible)
+                  return (
+                    <div key={i} role="gridcell" className={`rc-cell${k === todayKey ? ' rc-today' : ''}${k < todayKey ? ' rc-past' : ''}${list.length ? ' rc-has' : ''}`}>
+                      <span className="rc-daynum">{new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
+                      {list.map((p) => <Card key={p.id} p={p} onOpen={() => setOpen(p)} />)}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
       {open && <PostDialog p={open} onClose={() => setOpen(null)} />}
     </div>
@@ -180,19 +250,23 @@ function PostDialog({ p, onClose }: { p: PublerPiece; onClose: () => void }) {
     if (d && !d.open) d.showModal()
     return () => d?.close()
   }, [])
-  const media = p.media ?? []
+  const embed = embedOf(p)
+  const media = embed ? [] : (p.media ?? [])
   const m = media[i]
+  const [broken, setBroken] = useState(false)
   const shown = METRICS.filter((x) => typeof p.metrics?.[x.key] === 'number')
   return (
     <dialog ref={ref} className="rc-dialog" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }} aria-label="Post details">
       <div className="rc-dlg">
         <div className="rc-dlg-media">
-          {m ? (
+          {embed ? (
+            <iframe src={embed.src} title={`The post on ${embed.network === 'instagram' ? 'Instagram' : 'Facebook'}`} className={`rc-dlg-embed rc-dlg-embed-${embed.network}`} loading="lazy" allow="encrypted-media" />
+          ) : m && !broken ? (
             m.kind === 'video' ? (
-              <video src={m.url} poster={m.thumb} controls playsInline className="rc-dlg-img" />
+              <video src={m.url} poster={m.thumb} controls playsInline className="rc-dlg-img" onError={() => setBroken(true)} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.url} alt={`Image ${i + 1} of the post`} className="rc-dlg-img" />
+              <img src={m.url} alt={`Image ${i + 1} of the post`} className="rc-dlg-img" onError={() => setBroken(true)} />
             )
           ) : (
             <span className="rc-text-tile rc-text-lg">{p.text.slice(0, 200) || 'No caption'}</span>
