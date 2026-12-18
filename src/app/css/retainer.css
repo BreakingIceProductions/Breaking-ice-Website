@@ -453,11 +453,11 @@ a.rt-net:hover { border-color: var(--accent); color: var(--accent); }
 .rc-pc-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rc-avatars { display: flex; }
 .rc-avatars .rc-avatar { width: 20px; height: 20px; font-size: 8px; }
-.rc-avatars .rc-avatar + .rc-avatar { margin-left: 3px; }
+.rc-avatars .rc-avatar + .rc-avatar { margin-left: -6px; }
+.rc-avatars .rc-tok { box-shadow: 0 0 0 2px var(--surface-raised); }
 .rc-pc-acct { font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-pc-time { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .rc-pc-img { display: block; width: 100%; aspect-ratio: 4.4; object-fit: cover; border-radius: 4px; background: var(--line); }
-.rc-pc-media { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 10px; font-weight: 600; color: var(--ink-muted); }
 .rc-pc-time { display: flex; align-items: center; gap: 4px; }
 .rc-pc-text { font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .rc-pc-status { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; }
@@ -475,11 +475,3 @@ a.rt-net:hover { border-color: var(--accent); color: var(--accent); }
 }
 
 /* Overlapping prints on calendar cards */
-.rc-pol { position: relative; display: block; height: 100px; margin: 0 0 2px; }
-.rc-pol-print { position: absolute; top: 6px; left: 50%; height: 80px; aspect-ratio: .86; padding: 4px 4px 12px; background: #f4f1ea; border-radius: 2px; box-shadow: 0 4px 10px rgba(0,0,0,.45); transform: translateX(calc(-50% + (var(--i) - 1) * 40px)) rotate(var(--r)); }
-.rc-pol-1 .rc-pol-print { transform: translateX(-50%) rotate(var(--r)); }
-.rc-pol-2 .rc-pol-print { transform: translateX(calc(-50% + (var(--i) * 2 - 1) * 24px)) rotate(var(--r)); }
-.rc-pol-print img { display: block; width: 100%; height: 100%; object-fit: cover; background: #ddd; }
-.rc-pol-more { position: absolute; right: 2px; bottom: 2px; padding: 1px 6px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; font-size: 10px; font-weight: 700; }
-.rc-pol-play { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
-.rc-pc:hover .rc-pol-print { box-shadow: 0 6px 14px rgba(0,0,0,.55); }
